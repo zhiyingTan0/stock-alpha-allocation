@@ -1,0 +1,131 @@
+{
+    "policy_class": {
+        ":type:": "<class 'abc.ABCMeta'>",
+        ":serialized:": "gAWVMAAAAAAAAACMHnN0YWJsZV9iYXNlbGluZXMzLnNhYy5wb2xpY2llc5SMCVNBQ1BvbGljeZSTlC4=",
+        "__module__": "stable_baselines3.sac.policies",
+        "__annotations__": "{'actor': <class 'stable_baselines3.sac.policies.Actor'>, 'critic': <class 'stable_baselines3.common.policies.ContinuousCritic'>, 'critic_target': <class 'stable_baselines3.common.policies.ContinuousCritic'>}",
+        "__doc__": "\n    Policy class (with both actor and critic) for SAC.\n\n    :param observation_space: Observation space\n    :param action_space: Action space\n    :param lr_schedule: Learning rate schedule (could be constant)\n    :param net_arch: The specification of the policy and value networks.\n    :param activation_fn: Activation function\n    :param use_sde: Whether to use State Dependent Exploration or not\n    :param log_std_init: Initial value for the log standard deviation\n    :param use_expln: Use ``expln()`` function instead of ``exp()`` when using gSDE to ensure\n        a positive standard deviation (cf paper). It allows to keep variance\n        above zero and prevent it from growing too fast. In practice, ``exp()`` is usually enough.\n    :param clip_mean: Clip the mean output when using gSDE to avoid numerical instability.\n    :param features_extractor_class: Features extractor to use.\n    :param features_extractor_kwargs: Keyword arguments\n        to pass to the features extractor.\n    :param normalize_images: Whether to normalize images or not,\n         dividing by 255.0 (True by default)\n    :param optimizer_class: The optimizer to use,\n        ``th.optim.Adam`` by default\n    :param optimizer_kwargs: Additional keyword arguments,\n        excluding the learning rate, to pass to the optimizer\n    :param n_critics: Number of critic networks to create.\n    :param share_features_extractor: Whether to share or not the features extractor\n        between the actor and the critic (this saves computation time)\n    ",
+        "__init__": "<function SACPolicy.__init__ at 0x7bb7b4f685e0>",
+        "_build": "<function SACPolicy._build at 0x7bb7b4fac360>",
+        "_get_constructor_parameters": "<function SACPolicy._get_constructor_parameters at 0x7bb7b4fac400>",
+        "reset_noise": "<function SACPolicy.reset_noise at 0x7bb7b4fac4a0>",
+        "make_actor": "<function SACPolicy.make_actor at 0x7bb7b4fac540>",
+        "make_critic": "<function SACPolicy.make_critic at 0x7bb7b4fac5e0>",
+        "forward": "<function SACPolicy.forward at 0x7bb7b4fac680>",
+        "_predict": "<function SACPolicy._predict at 0x7bb7b4fac720>",
+        "set_training_mode": "<function SACPolicy.set_training_mode at 0x7bb7b4fac7c0>",
+        "__abstractmethods__": "frozenset()",
+        "_abc_impl": "<_abc._abc_data object at 0x7bb7b4f9ff80>"
+    },
+    "verbose": 1,
+    "policy_kwargs": {
+        "net_arch": [
+            256,
+            256
+        ],
+        "use_sde": false
+    },
+    "num_timesteps": 6000,
+    "_total_timesteps": 6000,
+    "_num_timesteps_at_start": 0,
+    "seed": 42,
+    "action_noise": null,
+    "start_time": 1796783315402826699,
+    "learning_rate": 0.0003,
+    "tensorboard_log": null,
+    "_last_obs": {
+        ":type:": "<class 'numpy.ndarray'>",
+        ":serialized:": "gAWVxgUAAAAAAACME251bXB5Ll9jb3JlLm51bWVyaWOUjAtfZnJvbWJ1ZmZlcpSTlCiWUAUAAAAAAAAuIwC/nDGFv9okjD0pUZY89JWWvoe0sz4wrcu+I/Etv5LqqD+KRHy9582cPhRKzT8M/yg/w0Q6v4nZ877ByT++S8H5vv4rk78gj1y+4LdlPvY3Fz7ka7g9BBlIvS1PlL+/jk+/waqCv+d0U74y/yC+xLPjvb6QM74ku7O+Jb6sPgBljb8NTJC+okVdv1HPWb9RDiA/xtwQv6IIxb4uSVY/56YuvwLxiT03mu6+Jlmmvpoon79Y+m6++GXovvv+Hb9HcuI+iCBfPl4eED/vPu0+fIyQPhmcmjz54n49UfXxP5nR3z7erKU+4d81P26Vib9ab42/nsiKP6wwIzgJWEw/NFg8vt6cfz/PPqI/XJzev7txjj/b/jy/MtTJPooGFj5zeNu+7+EIv8hT9b4iBy+/1FKyvpmmPr+AzfI/+rCrP6D8UL+7iTK/wkc2v5IfAr8GoBI+RnLav93Lhb2Utx3A5MqDv+XFxb/hjIk/kczEvw2XE7+M4h6/pObjPr8lgL+d2pm+oWjIv2a/8L43mH6/3ogbwMyr0r/Mdl8+IIkAwLzup7+JYNC/S4eDP8Zk7r+I6fU/vnbCv+fvsj3VxDHAZMSNv1YTCcDlpcM/K5P5v9HzpL+Qtmi/ryqvPqIC+79Voq6/NNIcwAep3j9xPB7A2/WPv9eS4L8SWAvAadVewNV0kr+5s/a/9/wGQCT/yb+symG+wCGMPg47qT4U5QK/W50rv7xoaL8W5Ta++eJ+PfJljb4ayxBAWvcSQCsHEz+gnsO/m63EvyJtsT+sMCM4rw3pPwGRY78Hkuk+ImaUPkNE/r8V+oQ/2/48v/Uiuz8Jq3e9/ZV6v5IHRb8KmsG/6Vd2v+fNPb9/4/i+7OYEv4XQ67758rS+fvHVvgpN/72pD4A/zzMRQAlAiL/jVo2/ioVBvwxM3L7VbJm+4qaOPsZyr7+5DoY/biu+vkPGRj8sW0s+8O23vi3kWL7d1Cm/N5h+v46NHz80//G+G/2Fv9790L6+BpI+q04fvszPSD49/pm/WyyCvpE/gb8UGbO/f40dv4PzXT67EDo9eafIPoQvmr/PcJc/gc6Tvv7okb/xO/4+w+vtP3xalD8/J8U+02c2P82llT+j60w+lbxnvlDYZT+nraq+LI7TPlaFfL3Joaw+cbbJP0Rx0D6kXWs/IWd4PhQ60r3E8YW+IrxCPfnifj2nNa0/aG7HPndZXL0lQ4C+6B0KvsAbnD43Ppi/rDAjOKObXr/wjze/T4ouvh4NTL7mpN0+wr9VvNv+PL8Ddoa+wVWFv3ie1b5W7oq//9j2vtruXL+APG+/uTCkQPIMcr9a2CA/hLl8QMxRbL91GIe/323mv/5NQj49OqS/lKFZvnBZrb8GvqO/ksuTvyFhDD9sPL6/kEIeQNber75HLTM+T/zmvf/tIb/xJra/dYOhvzeYfr+Be9U/w1e7vxDgHr/LjrC/sYvqv6ttt7/6MjA/hdPzv/rr3z8jmGi/dloKPrlxrr9pJp2/UnfFv54FoT+U4eK/neLwPxzwyzph79k+/qgTv9atFb/m5ae/zeHBPwZZ5r+fgJo/y7zBv/ND6b9JFzrAlPOBv9MD4r9GfB5AwwnovzVg6j84jP++pD1qv7M8O78Ppiu/nlVivz3zJb754n49tE+YvxeTCkDESQxAa1A0P0sgu79q5ay+kCSkP6wwIzjeknY/ekSWPpozVT/ZyCE/XQkcwNgfKD/b/jy/DHdmP+xhWL1Frim/wsSLvon5Wr/iEOu++SHOvmyPJb/ldu6+hpoSvx8JEr8t6fk+/OIaP4ptxj6zGyBAlIwFbnVtcHmUjAVkdHlwZZSTlIwCZjSUiYiHlFKUKEsDjAE8lE5OTkr/////Sv////9LAHSUYksES1WGlIwBQ5R0lFKULg=="
+    },
+    "_last_episode_starts": {
+        ":type:": "<class 'numpy.ndarray'>",
+        ":serialized:": "gAWVeAAAAAAAAACME251bXB5Ll9jb3JlLm51bWVyaWOUjAtfZnJvbWJ1ZmZlcpSTlCiWBAAAAAAAAAABAQEBlIwFbnVtcHmUjAVkdHlwZZSTlIwCYjGUiYiHlFKUKEsDjAF8lE5OTkr/////Sv////9LAHSUYksEhZSMAUOUdJRSlC4="
+    },
+    "_last_original_obs": {
+        ":type:": "<class 'numpy.ndarray'>",
+        ":serialized:": "gAWVxgUAAAAAAACME251bXB5Ll9jb3JlLm51bWVyaWOUjAtfZnJvbWJ1ZmZlcpSTlCiWUAUAAAAAAADv2oK82Vz9vsR8jjyB2vc8Jer5vE0dijxi5E++b9Y7v8jaLD4BMkm68B5OPRTX6D4iTWY+e7bQPK3Y+b4c/1S+Y7LvvFhSUb9PEca73xyJPfcpkT3of7Y8RjxAvoPumr/mUWa9BXbDvidofLsSXyc7nIYdufkhLDw4/v29zuyrPppo072px7m9GDr9vLsiGb3z+Bw9Lef4Oz7UnL04SFU/0bmuve0MZTy0K/a8glnuvGDl271kADM87OoBvr+TLL+iUuw+agoAO8F4dDvXbSc85c6LPDs7HzkAAAAADlT5P1Ywaj5yHMc++n7KPsBH4b3AwvW98ChcPs3MzD74gEo+f5AYPPaDnj4YhmE/M+XQPTqJAT8AAAAAAbx1PwcPezySHg295HZOvOUaNbzBCKi8oOWkvJ7tOz1hsJ0+kjxcPgzFLj0YGGw90+SDPcleiD7wdg09LZEevkw4FbyHxhu+hD+3ve5RhL4pHag8I0KsvuWdIL805pO9io4OPw/mJL6ex9e9KcRJvxFl7DyamRm/Zk4nwEBTHL706zA+MVQ0vkAyHr7P+J6+dMPhPA5M275rJfU/atkIvklXNz3zVgO+966BvTt7UL70PZE8JldzvkXlrL9i6Ky9zhrRPfzqkb1MMX+9Tln0vRWZaTx/Og++0ZmavzMlVL56UoW/WFFHvgDVpr09RSW+MpeZPIMeNb6qbXe+7hXjPoVDETtfiRQ7M1a0O7cY5zuQpfg4AAAAAGC1O77dJKY+VPByP8sQxz7QoQW+0PUovvCnhj7NzMw+t27ePlO3g71iaVw+TCofPwBgZT3ao/A+AAAAAM4ZiT+Z+JQ64P6vvWFOorymYzS9eJYDva6NRr2mJYc9Rl5BPS5zgD2yaYE9SrqfPW7hAT4mWg4/86HPPdGypb2nywa/RsEavYMGrLySGAG9PR2HPKFCor7vZYY/NP8ovb/naz+60wY9Lir7vb0TML4xntc8mpkZv8tZKT8+eOK8gDs+vyFRx7wGFZs9xly8O9Fkuzwcg66+qsiVvsWvn72bAge/OqbBvA5J6TwsnH4894hTPP8bPb7gQps/PzrLvCU2tr7f1Jw8MrDAPX+Ehj3qeCk8SGExvarclj+2IHU8czH+vVnPNT0fx/K8WW7APOJlPDy7xru9t8bbP2Rl6j6hT2s7WtxXO0vbADxHokw8lUwkOQAAAAAAs7U/+qBnPgRBkD5GR7I+cD2KvQAv3TwYBBa+zczMPm/NQL5N5z29c4fZPb/v+z4ziQE/AAgsvQAAAABYOWQ/pmmHvTy9CL1OsvG8eqg2vJtG5bx+lH+9yLMAPwXomzpGgB4+jf+BPiHKKD35jOQ8TayVPFp2Ez06Ptm9xc2ovRNln70Np/G91so/vgBMkjxdL6m+UXAhQIbJGr225oQ+IbWOvCPmT77aJTm/8EKXPJqZGb95HOQ/SnAIvhx83r6Wee695gFrvqaJib4zG9I8BS7evjzU3j+BC4m9rEyBPaP0dL2fvpK9jwQTvszYhzxCcGa+Cgj4P8I8Sjsq/AI+tZWmvEp8yLyIqHm9JPRePF6t9L2q6Zs/HRw4vknsX79bOye+C/SVvYgyGL6hoqM8/s4/vrlj/z/Cvbg+WMo0ut7hADuRUbQ7iqPtOzB//jgAAAAASYWKv2aIoz7XWms/p1fKPliPAr4A1yO9eGp8Ps3MzD6BmnE+QV1yPdHBjz7iYjY/zWDlvHNokT4AAAAA4ZyBP8aX2Tqb3Wa9ibeVuw7vvLxiqTa8ifrEvIskWz3C+Vg9HhRaPSJrWz3TZhM+501RPvFx4D4Fot49lIwFbnVtcHmUjAVkdHlwZZSTlIwCZjSUiYiHlFKUKEsDjAE8lE5OTkr/////Sv////9LAHSUYksES1WGlIwBQ5R0lFKULg=="
+    },
+    "_episode_num": 64,
+    "use_sde": false,
+    "sde_sample_freq": -1,
+    "_current_progress_remaining": 0.0,
+    "_stats_window_size": 100,
+    "ep_info_buffer": {
+        ":type:": "<class 'collections.deque'>",
+        ":serialized:": "gAWVIAAAAAAAAACMC2NvbGxlY3Rpb25zlIwFZGVxdWWUk5QpS2SGlFKULg=="
+    },
+    "ep_success_buffer": {
+        ":type:": "<class 'collections.deque'>",
+        ":serialized:": "gAWVIAAAAAAAAACMC2NvbGxlY3Rpb25zlIwFZGVxdWWUk5QpS2SGlFKULg=="
+    },
+    "_n_updates": 1000,
+    "observation_space": {
+        ":type:": "<class 'gymnasium.spaces.box.Box'>",
+        ":serialized:": "gAWVxwQAAAAAAACMFGd5bW5hc2l1bS5zcGFjZXMuYm94lIwDQm94lJOUKYGUfZQojAVkdHlwZZSMBW51bXB5lIwFZHR5cGWUk5SMAmY0lImIh5RSlChLA4wBPJROTk5K/////0r/////SwB0lGKMBl9zaGFwZZRLVYWUjANsb3eUjBNudW1weS5fY29yZS5udW1lcmljlIwLX2Zyb21idWZmZXKUk5QollQBAAAAAAAAAACA/wAAgP8AAID/AACA/wAAgP8AAID/AACA/wAAgP8AAID/AACA/wAAgP8AAID/AACA/wAAgP8AAID/AACA/wAAgP8AAID/AACA/wAAgP8AAID/AACA/wAAgP8AAID/AACA/wAAgP8AAID/AACA/wAAgP8AAID/AACA/wAAgP8AAID/AACA/wAAgP8AAID/AACA/wAAgP8AAID/AACA/wAAgP8AAID/AACA/wAAgP8AAID/AACA/wAAgP8AAID/AACA/wAAgP8AAID/AACA/wAAgP8AAID/AACA/wAAgP8AAID/AACA/wAAgP8AAID/AACA/wAAgP8AAID/AACA/wAAgP8AAID/AACA/wAAgP8AAID/AACA/wAAgP8AAID/AACA/wAAgP8AAID/AACA/wAAgP8AAID/AACA/wAAgP8AAID/AACA/wAAgP8AAID/AACA/5RoC0tVhZSMAUOUdJRSlIwNYm91bmRlZF9iZWxvd5RoEyiWVQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAlGgIjAJiMZSJiIeUUpQoSwOMAXyUTk5OSv////9K/////0sAdJRiS1WFlGgWdJRSlIwEaGlnaJRoEyiWVAEAAAAAAAAAAIB/AACAfwAAgH8AAIB/AACAfwAAgH8AAIB/AACAfwAAgH8AAIB/AACAfwAAgH8AAIB/AACAfwAAgH8AAIB/AACAfwAAgH8AAIB/AACAfwAAgH8AAIB/AACAfwAAgH8AAIB/AACAfwAAgH8AAIB/AACAfwAAgH8AAIB/AACAfwAAgH8AAIB/AACAfwAAgH8AAIB/AACAfwAAgH8AAIB/AACAfwAAgH8AAIB/AACAfwAAgH8AAIB/AACAfwAAgH8AAIB/AACAfwAAgH8AAIB/AACAfwAAgH8AAIB/AACAfwAAgH8AAIB/AACAfwAAgH8AAIB/AACAfwAAgH8AAIB/AACAfwAAgH8AAIB/AACAfwAAgH8AAIB/AACAfwAAgH8AAIB/AACAfwAAgH8AAIB/AACAfwAAgH8AAIB/AACAfwAAgH8AAIB/AACAfwAAgH8AAIB/lGgLS1WFlGgWdJRSlIwNYm91bmRlZF9hYm92ZZRoEyiWVQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAlGgdS1WFlGgWdJRSlIwIbG93X3JlcHKUTowJaGlnaF9yZXBylE6MCl9ucF9yYW5kb22UTnViLg==",
+        "dtype": "float32",
+        "_shape": [
+            85
+        ],
+        "low": "[-inf -inf -inf -inf -inf -inf -inf -inf -inf -inf -inf -inf -inf -inf\n -inf -inf -inf -inf -inf -inf -inf -inf -inf -inf -inf -inf -inf -inf\n -inf -inf -inf -inf -inf -inf -inf -inf -inf -inf -inf -inf -inf -inf\n -inf -inf -inf -inf -inf -inf -inf -inf -inf -inf -inf -inf -inf -inf\n -inf -inf -inf -inf -inf -inf -inf -inf -inf -inf -inf -inf -inf -inf\n -inf -inf -inf -inf -inf -inf -inf -inf -inf -inf -inf -inf -inf -inf\n -inf]",
+        "bounded_below": "[False False False False False False False False False False False False\n False False False False False False False False False False False False\n False False False False False False False False False False False False\n False False False False False False False False False False False False\n False False False False False False False False False False False False\n False False False False False False False False False False False False\n False False False False False False False False False False False False\n False]",
+        "high": "[inf inf inf inf inf inf inf inf inf inf inf inf inf inf inf inf inf inf\n inf inf inf inf inf inf inf inf inf inf inf inf inf inf inf inf inf inf\n inf inf inf inf inf inf inf inf inf inf inf inf inf inf inf inf inf inf\n inf inf inf inf inf inf inf inf inf inf inf inf inf inf inf inf inf inf\n inf inf inf inf inf inf inf inf inf inf inf inf inf]",
+        "bounded_above": "[False False False False False False False False False False False False\n False False False False False False False False False False False False\n False False False False False False False False False False False False\n False False False False False False False False False False False False\n False False False False False False False False False False False False\n False False False False False False False False False False False False\n False False False False False False False False False False False False\n False]",
+        "low_repr": null,
+        "high_repr": null,
+        "_np_random": null
+    },
+    "action_space": {
+        ":type:": "<class 'gymnasium.spaces.box.Box'>",
+        ":serialized:": "gAWVRAMAAAAAAACMFGd5bW5hc2l1bS5zcGFjZXMuYm94lIwDQm94lJOUKYGUfZQojAVkdHlwZZSMBW51bXB5lIwFZHR5cGWUk5SMAmY0lImIh5RSlChLA4wBPJROTk5K/////0r/////SwB0lGKMBl9zaGFwZZRLBoWUjANsb3eUjBNudW1weS5fY29yZS5udW1lcmljlIwLX2Zyb21idWZmZXKUk5QolhgAAAAAAAAAAABAwAAAQMAAAEDAAABAwAAAQMAAAEDAlGgLSwaFlIwBQ5R0lFKUjA1ib3VuZGVkX2JlbG93lGgTKJYGAAAAAAAAAAEBAQEBAZRoCIwCYjGUiYiHlFKUKEsDjAF8lE5OTkr/////Sv////9LAHSUYksGhZRoFnSUUpSMBGhpZ2iUaBMolhgAAAAAAAAAAABAQAAAQEAAAEBAAABAQAAAQEAAAEBAlGgLSwaFlGgWdJRSlIwNYm91bmRlZF9hYm92ZZRoEyiWBgAAAAAAAAABAQEBAQGUaB1LBoWUaBZ0lFKUjAhsb3dfcmVwcpROjAloaWdoX3JlcHKUTowKX25wX3JhbmRvbZSMFG51bXB5LnJhbmRvbS5fcGlja2xllIwQX19nZW5lcmF0b3JfY3RvcpSTlGgwjBRfX2JpdF9nZW5lcmF0b3JfY3RvcpSTlIwTbnVtcHkucmFuZG9tLl9wY2c2NJSMBVBDRzY0lJOUhZRSlH2UKIwNYml0X2dlbmVyYXRvcpSMBVBDRzY0lIwFc3RhdGWUfZQoaD2KEaglSxam2QSmabni6Z1cV6YAjANpbmOUihH/qyWN4vLKZm5BqMk2VFD6AHWMCmhhc191aW50MzKUSwCMCHVpbnRlZ2VylEsAdYwabnVtcHkucmFuZG9tLmJpdF9nZW5lcmF0b3KUjBtfX3B5eF91bnBpY2tsZV9TZWVkU2VxdWVuY2WUk5RoQowMU2VlZFNlcXVlbmNllJOUSiKi6gNOh5RSlChLKksAaBMolhAAAAAAAAAABjYdY66QrgcovsRvdVztLJRoCIwCdTSUiYiHlFKUKEsDaAxOTk5K/////0r/////SwB0lGJLBIWUaBZ0lFKUSwQpdJRihpRihZRSlHViLg==",
+        "dtype": "float32",
+        "_shape": [
+            6
+        ],
+        "low": "[-3. -3. -3. -3. -3. -3.]",
+        "bounded_below": "[ True  True  True  True  True  True]",
+        "high": "[3. 3. 3. 3. 3. 3.]",
+        "bounded_above": "[ True  True  True  True  True  True]",
+        "low_repr": null,
+        "high_repr": null,
+        "_np_random": "Generator(PCG64)"
+    },
+    "n_envs": 4,
+    "buffer_size": 100000,
+    "batch_size": 256,
+    "learning_starts": 2000,
+    "tau": 0.005,
+    "gamma": 0.99,
+    "gradient_steps": 1,
+    "optimize_memory_usage": false,
+    "replay_buffer_class": {
+        ":type:": "<class 'abc.ABCMeta'>",
+        ":serialized:": "gAWVNQAAAAAAAACMIHN0YWJsZV9iYXNlbGluZXMzLmNvbW1vbi5idWZmZXJzlIwMUmVwbGF5QnVmZmVylJOULg==",
+        "__module__": "stable_baselines3.common.buffers",
+        "__annotations__": "{'observations': <class 'numpy.ndarray'>, 'next_observations': <class 'numpy.ndarray'>, 'actions': <class 'numpy.ndarray'>, 'rewards': <class 'numpy.ndarray'>, 'dones': <class 'numpy.ndarray'>, 'timeouts': <class 'numpy.ndarray'>}",
+        "__doc__": "\n    Replay buffer used in off-policy algorithms like SAC/TD3.\n\n    :param buffer_size: Max number of element in the buffer\n    :param observation_space: Observation space\n    :param action_space: Action space\n    :param device: PyTorch device\n    :param n_envs: Number of parallel environments\n    :param optimize_memory_usage: Enable a memory efficient variant\n        of the replay buffer which reduces by almost a factor two the memory used,\n        at a cost of more complexity.\n        See https://github.com/DLR-RM/stable-baselines3/issues/37#issuecomment-637501195\n        and https://github.com/DLR-RM/stable-baselines3/pull/28#issuecomment-637559274\n        Cannot be used in combination with handle_timeout_termination.\n    :param handle_timeout_termination: Handle timeout termination (due to timelimit)\n        separately and treat the task as infinite horizon task.\n        https://github.com/DLR-RM/stable-baselines3/issues/284\n    ",
+        "__init__": "<function ReplayBuffer.__init__ at 0x7bb7b50e7a60>",
+        "add": "<function ReplayBuffer.add at 0x7bb7b50e7ba0>",
+        "sample": "<function ReplayBuffer.sample at 0x7bb7b50e7c40>",
+        "_get_samples": "<function ReplayBuffer._get_samples at 0x7bb7b50e7ce0>",
+        "_maybe_cast_dtype": "<staticmethod(<function ReplayBuffer._maybe_cast_dtype at 0x7bb7b50e7d80>)>",
+        "__abstractmethods__": "frozenset()",
+        "_abc_impl": "<_abc._abc_data object at 0x7bb7b50efe00>"
+    },
+    "replay_buffer_kwargs": {},
+    "n_steps": 1,
+    "train_freq": {
+        ":type:": "<class 'stable_baselines3.common.type_aliases.TrainFreq'>",
+        ":serialized:": "gAWVYQAAAAAAAACMJXN0YWJsZV9iYXNlbGluZXMzLmNvbW1vbi50eXBlX2FsaWFzZXOUjAlUcmFpbkZyZXGUk5RLAWgAjBJUcmFpbkZyZXF1ZW5jeVVuaXSUk5SMBHN0ZXCUhZRSlIaUgZQu"
+    },
+    "use_sde_at_warmup": false,
+    "target_entropy": -6.0,
+    "ent_coef": "auto",
+    "target_update_interval": 1,
+    "lr_schedule": {
+        ":type:": "<class 'stable_baselines3.common.utils.FloatSchedule'>",
+        ":serialized:": "gAWVeQAAAAAAAACMHnN0YWJsZV9iYXNlbGluZXMzLmNvbW1vbi51dGlsc5SMDUZsb2F0U2NoZWR1bGWUk5QpgZR9lIwOdmFsdWVfc2NoZWR1bGWUaACMEENvbnN0YW50U2NoZWR1bGWUk5QpgZR9lIwDdmFslEc/M6kqMFUyYXNic2Iu",
+        "value_schedule": "ConstantSchedule(val=0.0003)"
+    },
+    "batch_norm_stats": [],
+    "batch_norm_stats_target": []
+}

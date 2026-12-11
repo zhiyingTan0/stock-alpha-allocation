@@ -1,0 +1,8 @@
+gymnasium>=0.29
+stable-baselines3>=2.0
+torch         
+numpy
+pandas
+matplotlib
+requests
+yfinance

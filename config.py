@@ -1,0 +1,76 @@
+"""v3 config: stock/ETF Adaptive Alpha Strategy Allocation.
+
+Changes vs v2 (2026-12-08, from winnie's feedback):
+- Product is stocks/ETFs again (the November options version is dropped).
+- Universe unchanged: 7 wide ETFs, no single holding above 25% (BITO is the
+  exception, see README).
+- Shorter windows: strategy trailing returns 20d -> 10d, rolling Sortino
+  60d -> 30d, episode 180d -> 90d.
+- New vol_timing strategy plus IV-RV / term-structure / VIX-divergence
+  features (the timing ideas from the November discussion).
+- Trend strategy now ladders in (EMA glide toward its target weights) and
+  filters out fading momentum; defensive now also triggers on IV-RV < 0.
+"""
+from pathlib import Path
+
+BASE_DIR = Path(__file__).resolve().parent
+DATA_DIR = BASE_DIR / "data" / "cache"
+MODEL_DIR = BASE_DIR / "models"
+RESULTS_DIR = BASE_DIR / "results"
+for _d in (DATA_DIR, MODEL_DIR, RESULTS_DIR):
+    _d.mkdir(parents=True, exist_ok=True)
+
+# ---------------- Universe: 7 wide ETFs ----------------
+# SPY = S&P 500; SGOV = 0-3 month T-bills, the cash leg (earns real yield)
+ASSETS = ["QQQ", "BITO", "SOXX", "SPY", "XLV", "XLU", "SGOV"]
+N_ASSETS = len(ASSETS)
+CASH_IDX = ASSETS.index("SGOV")
+
+# ---------------- Strategy zoo: the RL allocates across these 6 ----------------
+STRATEGIES = ["trend", "mean_reversion", "risk_parity",
+              "defensive", "vol_timing", "equal_weight"]
+N_STRAT = len(STRATEGIES)
+
+# Macro tickers (Yahoo; FRED series in data.py)
+MACRO_TICKERS = ["^VIX", "^TNX", "^FVX", "^IRX", "HYG", "IEF", "DX-Y.NYB"]
+# Best-effort vol tickers: if Yahoo lacks them, the related features fall
+# back to neutral values instead of breaking the build.
+VOL_TICKERS = ["^VIX3M", "^VVIX"]
+
+START_DATE = "2021-10-20"   # BITO listing date, common start
+TRAIN_END = "2023-12-31"    # train/test split (test covers the 2024 bull + 2025 chop)
+EPISODE_LEN = 90             # training episode length (days)
+
+# ---------------- Fees and penalties ----------------
+FEE = 0.0002                  # ETF bid-ask proxy, ~2bps (liquid ETFs are cheaper)
+TURNOVER_PENALTY_SCALE = 2.0  # turnover penalty multiplier in the reward
+DD_THRESHOLD = 0.10           # drawdown beyond 10% starts being penalised
+DD_PENALTY_SCALE = 10.0
+SORTINO_WINDOW = 30           # rolling Sortino window (days)
+TRAILING_WINDOW = 10          # trailing strategy-return window (days)
+REWARD_CLIP = 5.0
+
+# ---------------- vol_timing / defensive thresholds (vol points) ----------------
+IV_RV_RISK_ON = 5.0     # IV minus realised vol above this = wide edge, favour risk
+IV_RV_DEFENSIVE = 0.0   # IV minus realised vol below this = no edge, go defensive
+TERM_INVERSION = -2.0   # 3M IV minus spot VIX below this = vol curve inverted
+VIX_STRESS = 30.0
+
+# ---------------- SAC ----------------
+SAC_CONFIG = dict(
+    policy="MlpPolicy",
+    policy_kwargs=dict(net_arch=[256, 256]),
+    learning_rate=3e-4,
+    buffer_size=100_000,
+    batch_size=256,
+    tau=0.005,
+    gamma=0.99,
+    train_freq=1,
+    gradient_steps=1,
+    learning_starts=2_000,
+    ent_coef="auto",
+    verbose=1,
+)
+N_ENVS = 4
+DEFAULT_TIMESTEPS = 200_000
+SEED = 42
