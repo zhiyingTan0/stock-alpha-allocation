@@ -1,12 +1,13 @@
-"""训练入口。
+"""Training entrypoint.
 
     python train.py [--timesteps 200000] [--synthetic] [--refresh-data]
 """
 import argparse
+
 from stable_baselines3 import SAC
 from stable_baselines3.common.vec_env import DummyVecEnv, VecNormalize
 
-from config import (MODEL_DIR, SAC_CONFIG, N_ENVS, DEFAULT_TIMESTEPS, SEED)
+from config import DEFAULT_TIMESTEPS, MODEL_DIR, N_ENVS, SAC_CONFIG, SEED
 from data import build_dataset, train_test_split
 from env import StrategyAllocEnv
 
@@ -21,8 +22,8 @@ def main():
     df, feature_cols, ret_cols, strat_w = build_dataset(
         refresh=args.refresh_data, synthetic=args.synthetic)
     (train_df, train_w), (test_df, test_w) = train_test_split(df, strat_w)
-    print(f"[train] 训练 {train_df.index[0].date()} ~ {train_df.index[-1].date()} "
-          f"({len(train_df)} 天) | 测试 {len(test_df)} 天 | 特征 {len(feature_cols)} 维")
+    print(f"[train] Train {train_df.index[0].date()} ~ {train_df.index[-1].date()} "
+          f"({len(train_df)} days) | Test {len(test_df)} days | Features {len(feature_cols)} dims")
 
     def make_env(rank: int):
         def _f():
@@ -38,7 +39,7 @@ def main():
 
     model.save(str(MODEL_DIR / "sac_alpha_alloc"))
     venv.save(str(MODEL_DIR / "vecnormalize.pkl"))
-    print(f"[train] 完成,模型已存 {MODEL_DIR}")
+    print(f"[train] Done. Model saved to {MODEL_DIR}")
 
 
 if __name__ == "__main__":

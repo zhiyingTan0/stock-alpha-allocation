@@ -18,8 +18,16 @@ import numpy as np
 import pandas as pd
 import requests
 
-from config import (DATA_DIR, START_DATE, TRAIN_END, ASSETS, MACRO_TICKERS,
-                    VOL_TICKERS, TRAILING_WINDOW)
+from config import (
+    ASSETS,
+    DATA_DIR,
+    MACRO_TICKERS,
+    START_DATE,
+    STRATEGIES,
+    TRAILING_WINDOW,
+    TRAIN_END,
+    VOL_TICKERS,
+)
 from strategies import compute_strategy_weights, strategy_trailing_returns
 
 UA = {"User-Agent": "Mozilla/5.0 (semester project)"}
@@ -191,7 +199,7 @@ def build_from_prices(prices: pd.DataFrame, volumes: pd.DataFrame,
     feats["tnx_chg20"] = (macro["tnx"] - macro["tnx"].shift(20)).clip(-1.5, 1.5) / 2
     feats["hy_spread"] = macro["hy"].fillna(4.0).clip(2, 12) / 10
     feats["dxy_chg20"] = np.log(macro["dxy"] / macro["dxy"].shift(20)).clip(-0.1, 0.1) * 10
-    if macro["hyg"] is not None and macro["ief"] is not None:
+    if "hyg" in macro and "ief" in macro and macro["hyg"].notna().any() and macro["ief"].notna().any():
         feats["hyg_ief"] = (np.log(macro["hyg"] / macro["hyg"].shift(20))
                             - np.log(macro["ief"] / macro["ief"].shift(20))).clip(-0.2, 0.2) * 5
     else:
@@ -224,7 +232,6 @@ def build_from_prices(prices: pd.DataFrame, volumes: pd.DataFrame,
     strat_w = compute_strategy_weights(prices, macro_small)
     strat_tr = strategy_trailing_returns(strat_w, log_rets.to_numpy(),
                                          window=TRAILING_WINDOW)
-    from config import STRATEGIES
     for k, s in enumerate(STRATEGIES):
         feats[f"strat_{s}"] = pd.Series(strat_tr[:, k], index=prices.index).clip(-0.05, 0.05) * 20
 

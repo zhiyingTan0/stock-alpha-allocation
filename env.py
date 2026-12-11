@@ -1,17 +1,26 @@
-"""策略分配环境。
+"""Strategy allocation environment.
 
-- 动作: Box(K,) -> softmax -> 策略权重 alpha
-- 最终资产权重 w = alpha @ strat_w[t] (K 个策略在 t 日的目标权重)
-- 换手与手续费按最终资产权重计算(因为真正交易的是 ETF)
-- 奖励: 滚动 Sortino - 换手惩罚 - 回撤惩罚
+- Action: Box(K,) -> softmax -> strategy weights alpha
+- Final asset weights: w = alpha @ strat_w[t] (target weights of the K strategies on day t)
+- Turnover and transaction fees are computed on final asset weights (since ETFs are traded directly)
+- Reward: rolling Sortino - turnover penalty - drawdown penalty
 """
-import numpy as np
-import gymnasium as gym
 from collections import deque
 
+import gymnasium as gym
+import numpy as np
+
 from config import (
-    N_ASSETS, N_STRAT, EPISODE_LEN, FEE, TURNOVER_PENALTY_SCALE,
-    DD_THRESHOLD, DD_PENALTY_SCALE, SORTINO_WINDOW, REWARD_CLIP,
+    CASH_IDX,
+    DD_PENALTY_SCALE,
+    DD_THRESHOLD,
+    EPISODE_LEN,
+    FEE,
+    N_ASSETS,
+    N_STRAT,
+    REWARD_CLIP,
+    SORTINO_WINDOW,
+    TURNOVER_PENALTY_SCALE,
 )
 
 
@@ -52,7 +61,7 @@ class StrategyAllocEnv(gym.Env):
         self.start = int(self.rng.integers(0, max(1, max_start))) if self.random_start else 0
         self.t = self.start
         self.w = np.zeros(N_ASSETS)
-        self.w[-1] = 1.0  # SGOV 现金腿开局
+        self.w[CASH_IDX] = 1.0  # start in SGOV cash leg
         self.value, self.peak, self.dd = 1.0, 1.0, 0.0
         self.ret_hist: deque = deque(maxlen=SORTINO_WINDOW)
         return self._obs(), {}
