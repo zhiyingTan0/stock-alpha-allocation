@@ -1,9 +1,9 @@
-"""评估入口:测试集顺序跑一遍,与策略层/资产层/被动基准对比。
+"""evaluate : comparing with becnhmark
 
     python evaluate.py [--synthetic]
 
-基准: SAC / 等权资产 / 等权策略 / 最佳单策略(训练集选出,非测试集偷看)
-      / 随机策略权重 / SPY 买入持有。另附压力日(VIX>25)子集表现。
+benchmark: SAC / equally weighted assets / equally weighted strategies / best single strategy (selected on training set, not test set)
+      / random strategy weights / SPY buy and hold. Also testing on the VIX>25 subset.
 """
 import argparse
 import numpy as np
@@ -31,12 +31,12 @@ def perf_stats(values: np.ndarray) -> dict:
     peak = np.maximum.accumulate(values)
     mdd = float(np.max(1 - values / peak))
     return {
-        "总收益": f"{values[-1] / values[0] - 1:+.1%}",
-        "年化收益": f"{mu:+.1%}",
-        "年化波动": f"{vol:.1%}",
+        "total return": f"{values[-1] / values[0] - 1:+.1%}",
+        "annualized return": f"{mu:+.1%}",
+        "annualized volatility": f"{vol:.1%}",
         "Sharpe": f"{mu / vol:+.2f}",
         "Sortino": f"{mu / downside:+.2f}",
-        "最大回撤": f"{mdd:.1%}",
+        "maximum drawdown": f"{mdd:.1%}",
     }
 
 
