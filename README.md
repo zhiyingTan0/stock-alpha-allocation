@@ -4,10 +4,12 @@ The RL agent does not allocate assets directly. It allocates across 6
 rule-based base strategies, and the final asset weights are
 Σ (strategy weight × that strategy's target weights).
 
-v3 is the stock/ETF version of the project. The November options version was
-dropped at winnie's decision ("forget about the option, buy stock still");
-the November *ideas* — shorter windows, IV−RV timing, laddered entries,
-dynamic exits — are implemented here on stocks instead.
+# Model
+SAC (Soft Actor-Critic) model is implemented here. The output is not simple buy/sell signal, but the weights of 6 different strategies.
+The actor is the policy, Given a state, it outputs a distribution over actions (a Gaussian: mean + spread), and an action is sampled from it.
+The critic is a value estimator, 2 q-network that predict the long-run reward of taking a given action in a given state. he actor improves by shifting toward actions the critic rates highly. The critic netwok improves by checking its predictionaginst actual rewards.
+-- Design :maximum reward + entropy, keep exploring different strategies
+-- 
 
 ## Quick start
 
@@ -113,3 +115,8 @@ compliance issue (no real money is traded).
 - The "best single strategy" baseline is picked on the training set only, so
   the test set is never used to choose a strategy.
 - The random-weights baseline is a sanity check only; beating it is not a result.
+
+
+## improvment
+1. another fator: oil price, gold price, JPN interest rate
+2. once strategy tends to converge, should not Gaussian anymore, take 1 single action for certain?

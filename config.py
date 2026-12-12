@@ -26,12 +26,13 @@ ASSETS = ["QQQ", "BITO", "SOXX", "SPY", "XLV", "XLU", "SGOV"]
 N_ASSETS = len(ASSETS)
 CASH_IDX = ASSETS.index("SGOV")
 
-# ---------------- Strategy zoo: the RL allocates across these 6 ----------------
+# ---------------- Strategy: the RL allocates across these 6 ----------------
 STRATEGIES = ["trend", "mean_reversion", "risk_parity",
               "defensive", "vol_timing", "equal_weight"]
 N_STRAT = len(STRATEGIES)
 
 # Macro tickers (Yahoo; FRED series in data.py)
+# S&P500, 10 year treasury yield, 5 year treasury yield, 12 week t-bill yield, junk bond ETF (HYG),  US dollar index (DXY)
 MACRO_TICKERS = ["^VIX", "^TNX", "^FVX", "^IRX", "HYG", "IEF", "DX-Y.NYB"]
 # Best-effort vol tickers: if Yahoo lacks them, the related features fall
 # back to neutral values instead of breaking the build.
