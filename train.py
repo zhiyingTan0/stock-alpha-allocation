@@ -37,7 +37,7 @@ def main():
     model = SAC(env=venv, seed=SEED, **SAC_CONFIG)
     model.learn(total_timesteps=args.timesteps)
 
-    model.save(str(MODEL_DIR / "sac_alpha_alloc"))
+    model.save(str(MODEL_DIR / "sac_alpha_alloc.zip"))
     venv.save(str(MODEL_DIR / "vecnormalize.pkl"))
     print(f"[train] Done. Model saved to {MODEL_DIR}")
 

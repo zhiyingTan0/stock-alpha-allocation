@@ -2,8 +2,7 @@
 
 Changes vs v2 (2026-12-08, from winnie's feedback):
 - Product is stocks/ETFs again (the November options version is dropped).
-- Universe unchanged: 7 wide ETFs, no single holding above 25% (BITO is the
-  exception, see README).
+- Universe: 9 wide ETFs (QQQ, SPY, XLF, XLE, XLI, XLC, XLV, XLU, SGOV), replacing BITO and SOXX.
 - Shorter windows: strategy trailing returns 20d -> 10d, rolling Sortino
   60d -> 30d, episode 180d -> 90d.
 - New vol_timing strategy plus IV-RV / term-structure / VIX-divergence
@@ -20,9 +19,9 @@ RESULTS_DIR = BASE_DIR / "results"
 for _d in (DATA_DIR, MODEL_DIR, RESULTS_DIR):
     _d.mkdir(parents=True, exist_ok=True)
 
-# ---------------- Universe: 7 wide ETFs ----------------
-# SPY = S&P 500; SGOV = 0-3 month T-bills, the cash leg (earns real yield)
-ASSETS = ["QQQ", "BITO", "SOXX", "SPY", "XLV", "XLU", "SGOV"]
+# ---------------- Universe: 9 wide ETFs ----------------
+# SPY = S&P 500; XLF/XLE/XLI/XLC/XLV/XLU = US sector ETFs; SGOV = 0-3M T-bills (cash leg)
+ASSETS = ["QQQ", "SPY", "XLF", "XLE", "XLI", "XLC", "XLV", "XLU", "SGOV"]
 N_ASSETS = len(ASSETS)
 CASH_IDX = ASSETS.index("SGOV")
 
@@ -38,8 +37,10 @@ MACRO_TICKERS = ["^VIX", "^TNX", "^FVX", "^IRX", "HYG", "IEF", "DX-Y.NYB"]
 # back to neutral values instead of breaking the build.
 VOL_TICKERS = ["^VIX3M", "^VVIX"]
 
-START_DATE = "2021-10-20"   # BITO listing date, common start
-TRAIN_END = "2023-12-31"    # train/test split (test covers the 2024 bull + 2025 chop)
+WARMUP_START = "2019-06-01" # pre-2020 history so 120d rolling features are ready on 2020-01-02
+START_DATE = "2020-01-01"   # training data start
+TRAIN_END = "2025-12-31"    # training data end (2020-01-01 ~ 2025-12-31)
+TEST_START = "2026-01-01"   # out-of-sample test start (2026-01-01+)
 EPISODE_LEN = 90             # training episode length (days)
 
 # ---------------- Fees and penalties ----------------

@@ -33,12 +33,9 @@ python evaluate.py
 | `env.py` | Strategy-weight env: action -> softmax -> strategy weights -> asset weights |
 | `train.py` / `evaluate.py` | Training / evaluation (6 baselines + stress-day subset) |
 
-## Universe (7 wide ETFs, no single holding above 25%)
+## Universe (9 wide ETFs)
 
-QQQ, BITO, SOXX, SPY, XLV, XLU, SGOV (cash leg, earns T-bill yield).
-BITO is the one exception to the <25% rule: it is a bitcoin-futures ETF, so
-its exposure is effectively 100% to one asset (bitcoin). It is kept because
-it adds a distinct risk factor, but it is not a diversified holding.
+QQQ, SPY, XLF, XLE, XLI, XLC, XLV, XLU, SGOV (cash leg, earns T-bill yield).
 
 ## Strategy zoo (6)
 
@@ -108,10 +105,11 @@ compliance issue (no real money is traded).
 
 ## Honest notes
 
-- BITO is a bitcoin-futures ETF with roll drag, not spot BTC; SGOV adjusted
-  prices already include its yield.
-- Train/test split at 2023-12-31; the test set covers the 2024 bull market
-  and the 2025 chop.
+- SGOV adjusted prices already include its T-bill yield; prior to SGOV's
+  2020-05-26 inception, the cash leg is backfilled with scaled BIL (1–3M T-bill ETF)
+  so training covers all of 2020.
+- Train/test split: train `2020-01-01` ~ `2025-12-31`; out-of-sample test from
+  `2026-01-01` onward.
 - The "best single strategy" baseline is picked on the training set only, so
   the test set is never used to choose a strategy.
 - The random-weights baseline is a sanity check only; beating it is not a result.

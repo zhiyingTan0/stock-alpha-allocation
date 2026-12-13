@@ -77,9 +77,26 @@ def _risk_parity(log_rets: pd.DataFrame) -> pd.DataFrame:
     return inv.div(inv.sum(axis=1), axis=0)
 
 
+RISK_ON_WEIGHTS = {
+    "QQQ": 0.30,
+    "SPY": 0.20,
+    "XLC": 0.10,
+    "XLF": 0.10,
+    "XLI": 0.10,
+    "XLE": 0.10,
+    "XLV": 0.05,
+    "XLU": 0.05,
+}
+DEFENSIVE_WEIGHTS = {
+    "XLV": 0.15,
+    "XLU": 0.25,
+    "SGOV": 0.60,
+}
+
+
 def _defensive(macro: pd.DataFrame) -> pd.DataFrame:
     """Macro defensive rotation: high VIX, inverted curve, or IV-RV < 0
-    -> defensive; low VIX -> growth tilt; otherwise equal weight."""
+    -> defensive; low VIX -> growth/cyclical tilt; otherwise equal weight."""
     vix = macro["vix"]
     curve = macro["curve"]
     iv_rv = macro["iv_rv"] if "iv_rv" in macro else pd.Series(0.0, index=macro.index)
@@ -87,16 +104,11 @@ def _defensive(macro: pd.DataFrame) -> pd.DataFrame:
     stress = (vix > 25) | (curve < 0) | (iv_rv < 0)
     risk_on = vix < 15
     w.loc[stress] = 0.0
-    w.loc[stress, "XLV"] = 0.15
-    w.loc[stress, "XLU"] = 0.25
-    w.loc[stress, "SGOV"] = 0.60
+    for sym, wt in DEFENSIVE_WEIGHTS.items():
+        w.loc[stress, sym] = wt
     w.loc[risk_on] = 0.0
-    w.loc[risk_on, "QQQ"] = 0.35
-    w.loc[risk_on, "BITO"] = 0.10
-    w.loc[risk_on, "SOXX"] = 0.25
-    w.loc[risk_on, "SPY"] = 0.20
-    w.loc[risk_on, "XLV"] = 0.05
-    w.loc[risk_on, "XLU"] = 0.05
+    for sym, wt in RISK_ON_WEIGHTS.items():
+        w.loc[risk_on, sym] = wt
     return w.fillna(1.0 / len(ASSETS))
 
 
@@ -122,27 +134,18 @@ def _vol_timing(prices: pd.DataFrame, macro: pd.DataFrame) -> pd.DataFrame:
     defensive = (iv_rv < IV_RV_DEFENSIVE) | (slope < TERM_INVERSION) | (vix > VIX_STRESS)
 
     w = pd.DataFrame(0.0, index=macro.index, columns=ASSETS)
-    # middle state: half growth tilt, half cash
-    w.loc[:, "QQQ"] = 0.175
-    w.loc[:, "SOXX"] = 0.125
-    w.loc[:, "SPY"] = 0.10
-    w.loc[:, "BITO"] = 0.05
-    w.loc[:, "XLV"] = 0.025
-    w.loc[:, "XLU"] = 0.025
+    # middle state: half growth/cyclical tilt, half cash
+    for sym, wt in RISK_ON_WEIGHTS.items():
+        w.loc[:, sym] = 0.5 * wt
     w.loc[:, "SGOV"] = 0.50
-    # risk-on: full growth tilt
+    # risk-on: full growth/cyclical tilt
     w.loc[risk_on] = 0.0
-    w.loc[risk_on, "QQQ"] = 0.35
-    w.loc[risk_on, "SOXX"] = 0.25
-    w.loc[risk_on, "SPY"] = 0.20
-    w.loc[risk_on, "BITO"] = 0.10
-    w.loc[risk_on, "XLV"] = 0.05
-    w.loc[risk_on, "XLU"] = 0.05
+    for sym, wt in RISK_ON_WEIGHTS.items():
+        w.loc[risk_on, sym] = wt
     # defensive
     w.loc[defensive] = 0.0
-    w.loc[defensive, "XLV"] = 0.15
-    w.loc[defensive, "XLU"] = 0.25
-    w.loc[defensive, "SGOV"] = 0.60
+    for sym, wt in DEFENSIVE_WEIGHTS.items():
+        w.loc[defensive, sym] = wt
     return w.fillna(0.0)
 
 

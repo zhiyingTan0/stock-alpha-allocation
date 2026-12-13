@@ -6,6 +6,8 @@ Benchmarks: SAC / equal-weight assets / equal-weight strategies /
 best single strategy (selected on training set, not test set) /
 random strategy weights / SPY buy-and-hold. Also evaluates on the VIX > 25 subset.
 """
+from __future__ import annotations
+
 import argparse
 
 import matplotlib
@@ -86,7 +88,7 @@ def main():
     venv = VecNormalize.load(str(MODEL_DIR / "vecnormalize.pkl"), venv)
     venv.training = False
     venv.norm_reward = False
-    model = SAC.load(str(MODEL_DIR / "sac_alpha_alloc"), env=venv)
+    model = SAC.load(str(MODEL_DIR / "sac_alpha_alloc.zip"), env=venv)
     obs = venv.reset()
     vals, alphas = [1.0], []
     for _ in range(n_test):

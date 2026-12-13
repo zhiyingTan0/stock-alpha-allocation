@@ -13,6 +13,8 @@ v3 changes vs v2:
   degrade to neutral values instead of breaking the build.
 - Strategy trailing returns use the 10d window (was 20d).
 """
+from __future__ import annotations
+
 import time
 import numpy as np
 import pandas as pd
@@ -24,9 +26,11 @@ from config import (
     MACRO_TICKERS,
     START_DATE,
     STRATEGIES,
+    TEST_START,
     TRAILING_WINDOW,
     TRAIN_END,
     VOL_TICKERS,
+    WARMUP_START,
 )
 from strategies import compute_strategy_weights, strategy_trailing_returns
 
@@ -41,10 +45,10 @@ def _get(url, params=None, timeout=25):
 
 
 # ================= 1. ETF prices =================
-def _yf_prices(tickers) -> tuple[pd.DataFrame, pd.DataFrame]:
+def _yf_prices(tickers, start: str = WARMUP_START) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Returns (closes, volumes), both DataFrames."""
     import yfinance as yf
-    data = yf.download(tickers, start=START_DATE, auto_adjust=True,
+    data = yf.download(tickers, start=start, auto_adjust=True,
                        progress=False, threads=True)
     if data.empty:
         raise RuntimeError("yfinance returned empty data")
@@ -59,11 +63,11 @@ def _yf_prices(tickers) -> tuple[pd.DataFrame, pd.DataFrame]:
     return closes, vols
 
 
-def _nasdaq_price(sym: str) -> pd.Series:
+def _nasdaq_price(sym: str, start: str = WARMUP_START) -> pd.Series:
     """Nasdaq official history endpoint, fallback: returns close prices
     (unadjusted, fallback only)."""
     url = f"https://api.nasdaq.com/api/quote/{sym}/historical"
-    rows, frm = [], START_DATE
+    rows, frm = [], start
     for _ in range(10):  # Nasdaq caps at ~9999 rows per call; one call is enough
         j = _get(url, {"assetclass": "etf", "fromdate": frm, "limit": 9999}).json()
         batch = j["data"]["tradesTable"]["rows"]
@@ -78,15 +82,57 @@ def _nasdaq_price(sym: str) -> pd.Series:
     return s
 
 
+def _backfill_sgov(closes: pd.DataFrame, vols: pd.DataFrame,
+                   bil_close: pd.Series | None, bil_vol: pd.Series | None) -> None:
+    """SGOV launched 2020-05-26; splice scaled BIL (1-3M T-bill ETF) prior to
+    SGOV's inception so 2020-01-01+ training data has a continuous T-bill leg."""
+    if "SGOV" not in closes.columns:
+        return
+    first_valid = closes["SGOV"].first_valid_index()
+    if first_valid is None:
+        return
+    pre = closes.index < first_valid
+    if not pre.any():
+        return
+    if bil_close is not None and bil_close.notna().any():
+        bc = bil_close.reindex(closes.index).ffill().bfill()
+        anchor = bc.loc[first_valid]
+        if pd.notna(anchor) and anchor > 0:
+            closes.loc[pre, "SGOV"] = bc.loc[pre] * (closes.loc[first_valid, "SGOV"] / anchor)
+        else:
+            closes.loc[pre, "SGOV"] = closes.loc[first_valid, "SGOV"]
+    else:
+        closes.loc[pre, "SGOV"] = closes.loc[first_valid, "SGOV"]
+
+    if "SGOV" in vols.columns and vols["SGOV"].notna().any():
+        sgov_med = float(vols["SGOV"].dropna().iloc[:60].median())
+        if bil_vol is not None and bil_vol.notna().any():
+            bv = bil_vol.reindex(vols.index).ffill().bfill()
+            bil_med = float(bv.loc[pre].dropna().median()) if bv.loc[pre].notna().any() else 0.0
+            scale = (sgov_med / bil_med) if bil_med > 0 else 1.0
+            vols.loc[pre, "SGOV"] = bv.loc[pre] * scale
+        else:
+            vols.loc[pre, "SGOV"] = sgov_med
+
+
 def fetch_prices() -> tuple[pd.DataFrame, pd.DataFrame]:
     """Yahoo first; on failure fall back to Nasdaq per ticker."""
-    tickers = ASSETS + MACRO_TICKERS
+    extra = ["BIL"] if "SGOV" in ASSETS and "BIL" not in ASSETS else []
+    tickers = ASSETS + extra + MACRO_TICKERS
     try:
         closes, vols = _yf_prices(tickers)
         have = [t for t in ASSETS if t in closes.columns and closes[t].notna().sum() > 200]
         if len(have) == len(ASSETS):
-            print(f"[data] ETF prices <- Yahoo ({len(closes)} days)")
-            return closes[ASSETS], vols[ASSETS]
+            etf_closes = closes[ASSETS].copy()
+            etf_vols = vols[ASSETS].copy()
+            _backfill_sgov(
+                etf_closes,
+                etf_vols,
+                closes["BIL"] if "BIL" in closes.columns else None,
+                vols["BIL"] if "BIL" in vols.columns else None,
+            )
+            print(f"[data] ETF prices <- Yahoo ({len(etf_closes)} days)")
+            return etf_closes, etf_vols
         print(f"[data] Yahoo missing {set(ASSETS) - set(have)}, patching with Nasdaq")
     except Exception as e:  # noqa: BLE001
         print(f"[data] Yahoo failed ({str(e)[:60]}), switching to Nasdaq")
@@ -96,8 +142,17 @@ def fetch_prices() -> tuple[pd.DataFrame, pd.DataFrame]:
         closes[sym] = s
         vols[sym] = pd.Series(np.nan, index=s.index)
         time.sleep(0.3)
+    bil_c = None
+    if "SGOV" in ASSETS:
+        try:
+            bil_c = _nasdaq_price("BIL")
+        except Exception:  # noqa: BLE001
+            bil_c = None
+    etf_closes = pd.DataFrame(closes).sort_index()
+    etf_vols = pd.DataFrame(vols).sort_index()
+    _backfill_sgov(etf_closes, etf_vols, bil_c, None)
     print("[data] ETF prices <- Nasdaq (fallback, unadjusted)")
-    return pd.DataFrame(closes).sort_index(), pd.DataFrame(vols).sort_index()
+    return etf_closes, etf_vols
 
 
 # ================= 2. Macro =================
@@ -165,9 +220,9 @@ def zscore(s: pd.Series, n: int = 20) -> pd.Series:
 
 
 def build_from_prices(prices: pd.DataFrame, volumes: pd.DataFrame,
-                      macro: pd.DataFrame):
+                      macro: pd.DataFrame, start_date: str = START_DATE):
     """Assemble features + returns + strategy-weight matrix from raw
-    prices/volumes/macro."""
+    prices/volumes/macro, then trim pre-START_DATE warmup rows."""
     prices = prices.ffill()  # fill missing days with the last close, so one
     volumes = volumes.ffill()  # missing day cannot poison a rolling window
     log_rets = np.log(prices / prices.shift(1))
@@ -183,7 +238,8 @@ def build_from_prices(prices: pd.DataFrame, volumes: pd.DataFrame,
         feats[f"{a}_mom120"] = lr.rolling(120, min_periods=80).sum().clip(-1.5, 1.5)
         feats[f"{a}_rv20"] = lr.rolling(20, min_periods=15).std().clip(0, 0.1)
         feats[f"{a}_dist52"] = (c / c.rolling(252, min_periods=20).max() - 1).clip(-0.6, 0.2)
-        feats[f"{a}_volz"] = zscore(np.log(volumes[a] + 1)).clip(-4, 4)
+        volz = zscore(np.log(volumes[a] + 1)) if volumes[a].notna().any() else pd.Series(0.0, index=prices.index)
+        feats[f"{a}_volz"] = volz.fillna(0.0).clip(-4, 4)
 
     # ---- Macro features ----
     vix = macro["vix"]
@@ -236,7 +292,7 @@ def build_from_prices(prices: pd.DataFrame, volumes: pd.DataFrame,
         feats[f"strat_{s}"] = pd.Series(strat_tr[:, k], index=prices.index).clip(-0.05, 0.05) * 20
 
     df = pd.DataFrame({**feats, **rets})
-    mask = ~df.isna().any(axis=1)
+    mask = (~df.isna().any(axis=1)) & (df.index >= pd.Timestamp(start_date))
     df = df[mask]
     strat_w = strat_w[mask.to_numpy()]
     df.index.name = "date"
@@ -245,17 +301,17 @@ def build_from_prices(prices: pd.DataFrame, volumes: pd.DataFrame,
     return df, feature_cols, ret_cols, strat_w
 
 
-def make_synthetic(n_days: int = 1500, seed: int = 7):
+def make_synthetic(n_days: int = 1965, seed: int = 7):
     """Synthetic data: regime-switching GBM + synthetic macro. Offline
-    pipeline check only."""
+    pipeline check only (covers 2019 warmup + 2020-2025 train + 2026 test)."""
     rng = np.random.default_rng(seed)
-    dates = pd.date_range("2021-10-20", periods=n_days, freq="B")
+    dates = pd.date_range(WARMUP_START, periods=n_days, freq="B")
     regime = np.repeat(rng.integers(0, 3, n_days // 60 + 1), 60)[:n_days]
     vols = np.array([0.008, 0.025, 0.012])
     drifts = np.array([0.0008, -0.0012, 0.0002])
     closes, volumes = {}, {}
     for i, a in enumerate(ASSETS):
-        v = vols[regime] * (0.6 + 0.25 * i) if a != "SGOV" else np.full(n_days, 0.0004)
+        v = vols[regime] * (0.6 + 0.18 * i) if a != "SGOV" else np.full(n_days, 0.0004)
         d = drifts[regime] if a != "SGOV" else np.full(n_days, 0.00008)
         lr = d + v * rng.standard_normal(n_days)
         closes[a] = pd.Series(100 * np.exp(np.cumsum(lr)), index=dates)
@@ -288,11 +344,21 @@ def build_dataset(refresh: bool = False, synthetic: bool = False):
         print("[data] synthetic-data mode (offline test only)")
         return make_synthetic()
     if cache.exists() and wcache.exists() and not refresh:
-        print(f"[data] reading cache {cache}")
         df = pd.read_csv(cache, parse_dates=["date"], index_col="date")
+        sw = np.load(wcache)
         ret_cols = [f"{a}_ret" for a in ASSETS]
-        feature_cols = [c for c in df.columns if c not in ret_cols]
-        return df, feature_cols, ret_cols, np.load(wcache)
+        cached_rets = [c for c in df.columns if c.endswith("_ret")]
+        cache_ok = (
+            cached_rets == ret_cols
+            and sw.shape == (len(df), len(STRATEGIES), len(ASSETS))
+            and len(df) > 0
+            and df.index[0] <= pd.Timestamp(START_DATE) + pd.Timedelta(days=15)
+        )
+        if cache_ok:
+            print(f"[data] reading cache {cache}")
+            feature_cols = [c for c in df.columns if c not in ret_cols]
+            return df, feature_cols, ret_cols, sw
+        print("[data] cache does not match current universe/dates; rebuilding...")
     prices, volumes = fetch_prices()
     macro = fetch_macro(prices.index)
     df, feature_cols, ret_cols, strat_w = build_from_prices(prices, volumes, macro)
@@ -303,6 +369,8 @@ def build_dataset(refresh: bool = False, synthetic: bool = False):
 
 
 def train_test_split(df: pd.DataFrame, strat_w: np.ndarray):
-    cut = pd.Timestamp(TRAIN_END)
-    mask = np.asarray(df.index <= cut)
-    return (df[mask], strat_w[mask]), (df[~mask], strat_w[~mask])
+    train_mask = np.asarray(
+        (df.index >= pd.Timestamp(START_DATE)) & (df.index <= pd.Timestamp(TRAIN_END))
+    )
+    test_mask = np.asarray(df.index >= pd.Timestamp(TEST_START))
+    return (df[train_mask], strat_w[train_mask]), (df[test_mask], strat_w[test_mask])

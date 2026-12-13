@@ -5,6 +5,8 @@
 - Turnover and transaction fees are computed on final asset weights (since ETFs are traded directly)
 - Reward: rolling Sortino - turnover penalty - drawdown penalty
 """
+from __future__ import annotations
+
 from collections import deque
 
 import gymnasium as gym
