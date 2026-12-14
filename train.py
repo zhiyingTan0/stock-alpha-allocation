@@ -34,7 +34,7 @@ def main():
     venv = DummyVecEnv([make_env(i) for i in range(N_ENVS)])
     venv = VecNormalize(venv, norm_obs=True, norm_reward=False, clip_obs=10.0)
 
-    sw
+    model = SAC(env=venv, seed=SEED, **SAC_CONFIG)
     #train the model in one step 
     model.learn(total_timesteps=args.timesteps)
 
