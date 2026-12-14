@@ -1,25 +1,9 @@
-"""Strategy zoo: 6 rule-based base strategies, each outputting target asset
+"""Strategy: 6 rule-based base strategies, each outputting target asset
 weights (T, K, N) every day.
 
 Key constraint: every signal uses only data available at that day's close.
 Weights are set after the close and act on the NEXT day's returns, so there
 is no look-ahead bias.
-
-v3 changes vs v2:
-- trend: laddered entry (weights ramp over 3 days instead of jumping to full
-  size at once) + a fade filter (an asset whose 20d momentum turned negative
-  gets zero weight even if its 120d momentum is still positive). This is the
-  stock-market analogue of "scale into the spike, don't chase a fading move".
-- defensive: now also triggers when IV-RV < 0 (options are cheap relative to
-  realised chaos, so there is no edge in holding risk).
-- vol_timing (NEW): the timing strategy from the November discussion. It reads
-  the IV-RV edge, the VIX term structure and the VIX turn signal, and moves
-  between three states: risk-on (growth tilt), middle (half risk / half cash)
-  and defensive. Exits are driven by the vol regime normalising, not by a
-  fixed profit number -- the stock analogue of "exit on the cause, not the
-  effect" (the 60% close rule for options maps to dynamic profit-taking here:
-  mean_reversion self-exits when its 20d dip has recovered, trend exits when
-  momentum fades, vol_timing exits when the vol edge closes).
 """
 import numpy as np
 import pandas as pd
@@ -30,14 +14,6 @@ from config import (ASSETS, CASH_IDX, STRATEGIES, IV_RV_RISK_ON,
 
 def _trend(prices: pd.DataFrame) -> pd.DataFrame:
     """Time-series momentum: 120d winners get weight, all-negative -> SGOV.
-
-    Two v3 additions: (1) fade filter -- an asset whose 20d momentum is
-    negative is excluded even if its 120d momentum is positive; (2) ladder
-    -- the strategy glides toward its target weights (EMA, alpha=1/3) instead
-    of jumping to full size on the signal day, so entries and exits are
-    staggered over ~3 days and whipsaw is reduced. Weights always sum to 1
-    (a plain rolling mean of the weights would NOT preserve the sum -- it
-    silently destroys the cash leg, which is the bug this replaces).
     """
     ret120 = np.log(prices / prices.shift(120))
     ret20 = np.log(prices / prices.shift(20))
@@ -87,6 +63,7 @@ RISK_ON_WEIGHTS = {
     "XLV": 0.05,
     "XLU": 0.05,
 }
+# utilities + healthcare + cash
 DEFENSIVE_WEIGHTS = {
     "XLV": 0.15,
     "XLU": 0.25,

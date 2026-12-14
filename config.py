@@ -39,8 +39,8 @@ VOL_TICKERS = ["^VIX3M", "^VVIX"]
 
 WARMUP_START = "2019-06-01" # pre-2020 history so 120d rolling features are ready on 2020-01-02
 START_DATE = "2020-01-01"   # training data start
-TRAIN_END = "2025-12-31"    # training data end (2020-01-01 ~ 2025-12-31)
-TEST_START = "2026-01-01"   # out-of-sample test start (2026-01-01+)
+TRAIN_END = "2024-12-31"    # training data end (2020-01-01 ~ 2024-12-31)
+TEST_START = "2025-01-01"   # out-of-sample test start (2025-01-01+)
 EPISODE_LEN = 90             # training episode length (days)
 
 # ---------------- Fees and penalties ----------------

@@ -1,7 +1,7 @@
 """Strategy allocation environment.
 
-- Action: Box(K,) -> softmax -> strategy weights alpha
-- Final asset weights: w = alpha @ strat_w[t] (target weights of the K strategies on day t)
+- Action: Box(K,) -> softmax -> (alpha)each strategy has its own weight for each asset
+- Final asset weights: w = alpha * strat_w[t] (target weights of the K strategies on day t)
 - Turnover and transaction fees are computed on final asset weights (since ETFs are traded directly)
 - Reward: rolling Sortino - turnover penalty - drawdown penalty
 """
@@ -69,7 +69,9 @@ class StrategyAllocEnv(gym.Env):
         return self._obs(), {}
 
     def step(self, action):
+        #alpha is the weight of each srategy, sum up to 1
         alpha = _softmax(np.asarray(action, dtype=np.float64))
+        #strat_w is the weight of each asset per each strategy
         w_new = alpha @ self.strat_w[self.t]
 
         r = self.rets[self.t + 1]
