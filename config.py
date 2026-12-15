@@ -2,7 +2,8 @@
 
 Changes vs v2 (2026-12-08, from winnie's feedback):
 - Product is stocks/ETFs again (the November options version is dropped).
-- Universe: 9 wide ETFs (QQQ, SPY, XLF, XLE, XLI, XLC, XLV, XLU, SGOV), replacing BITO and SOXX.
+- Universe: macro-level allocation between QQQ (growth/market index) and SGOV (0-3M T-bill cash leg), benchmarked against QQQ Buy & Hold.
+- Macro state includes Oil (USO / Brent fallback) and Gold (GLD / GC=F fallback), plus ^VXN (Nasdaq-100 IV) for QQQ IV-RV timing.
 - Shorter windows: strategy trailing returns 20d -> 10d, rolling Sortino
   60d -> 30d, episode 180d -> 90d.
 - New vol_timing strategy plus IV-RV / term-structure / VIX-divergence
@@ -19,11 +20,13 @@ RESULTS_DIR = BASE_DIR / "results"
 for _d in (DATA_DIR, MODEL_DIR, RESULTS_DIR):
     _d.mkdir(parents=True, exist_ok=True)
 
-# ---------------- Universe: 9 wide ETFs ----------------
-# SPY = S&P 500; XLF/XLE/XLI/XLC/XLV/XLU = US sector ETFs; SGOV = 0-3M T-bills (cash leg)
-ASSETS = ["QQQ", "SPY", "XLF", "XLE", "XLI", "XLC", "XLV", "XLU", "SGOV"]
+# ---------------- Universe: QQQ + SGOV cash leg ----------------
+# QQQ = Nasdaq-100 macro equity exposure; SGOV = 0-3M T-bills (cash leg)
+ASSETS = ["QQQ", "SGOV"]
 N_ASSETS = len(ASSETS)
 CASH_IDX = ASSETS.index("SGOV")
+BENCHMARK_ASSET = "QQQ"
+TARGET_VOL = 0.15  # 15% annualised target vol for the risk_parity (vol-target) sleeve
 
 # ---------------- Strategy: the RL allocates across these 6 ----------------
 STRATEGIES = ["trend", "mean_reversion", "risk_parity",
@@ -31,11 +34,11 @@ STRATEGIES = ["trend", "mean_reversion", "risk_parity",
 N_STRAT = len(STRATEGIES)
 
 # Macro tickers (Yahoo; FRED series in data.py)
-# S&P500, 10 year treasury yield, 5 year treasury yield, 12 week t-bill yield, junk bond ETF (HYG),  US dollar index (DXY)
-MACRO_TICKERS = ["^VIX", "^TNX", "^FVX", "^IRX", "HYG", "IEF", "DX-Y.NYB"]
-# Best-effort vol tickers: if Yahoo lacks them, the related features fall
-# back to neutral values instead of breaking the build.
-VOL_TICKERS = ["^VIX3M", "^VVIX"]
+# VIX, 10Y/5Y/3M Treasury yields, HYG/IEF credit, US Dollar (DXY), Oil (USO/CL=F), Gold (GLD/GC=F)
+MACRO_TICKERS = ["^VIX", "^TNX", "^FVX", "^IRX", "HYG", "IEF", "DX-Y.NYB",
+                 "USO", "CL=F", "GLD", "GC=F"]
+# Best-effort vol tickers (^VXN = Nasdaq-100 IV for QQQ; ^VIX3M / ^VVIX = vol curve/vol-of-vol)
+VOL_TICKERS = ["^VXN", "^VIX3M", "^VVIX"]
 
 WARMUP_START = "2019-06-01" # pre-2020 history so 120d rolling features are ready on 2020-01-02
 START_DATE = "2020-01-01"   # training data start

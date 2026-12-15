@@ -22,6 +22,8 @@ import requests
 
 from config import (
     ASSETS,
+    BENCHMARK_ASSET,
+    CASH_IDX,
     DATA_DIR,
     MACRO_TICKERS,
     START_DATE,
@@ -35,7 +37,7 @@ from config import (
 from strategies import compute_strategy_weights, strategy_trailing_returns
 
 UA = {"User-Agent": "Mozilla/5.0 (semester project)"}
-FRED_SERIES = ["DGS2", "DGS10", "T10Y2Y", "BAMLH0A0HYM2", "VIXCLS", "DTWEXBGS"]
+FRED_SERIES = ["DGS2", "DGS10", "T10Y2Y", "BAMLH0A0HYM2", "VIXCLS", "DTWEXBGS", "DCOILBRENTEU"]
 
 
 def _get(url, params=None, timeout=25):
@@ -188,13 +190,31 @@ def fetch_macro(price_index: pd.Index) -> pd.DataFrame:
     out["hyg"] = yh["HYG"] if "HYG" in yh else None
     out["ief"] = yh["IEF"] if "IEF" in yh else None
     out["fvx"] = yh["^FVX"] if "^FVX" in yh else None
+    # Oil: USO ETF first (strictly positive across April 2020 & aligned to 4pm ET),
+    # FRED Brent crude or CL=F as fallback.
+    if "USO" in yh and yh["USO"].notna().sum() > 200:
+        out["oil"] = yh["USO"]
+    elif "DCOILBRENTEU" in fred and fred["DCOILBRENTEU"].notna().sum() > 200:
+        out["oil"] = fred["DCOILBRENTEU"]
+    elif "CL=F" in yh:
+        out["oil"] = yh["CL=F"].where(yh["CL=F"] > 0)
+    else:
+        out["oil"] = None
+    # Gold: GLD ETF first (aligned to 4pm ET), GC=F futures as fallback.
+    if "GLD" in yh and yh["GLD"].notna().sum() > 200:
+        out["gold"] = yh["GLD"]
+    elif "GC=F" in yh:
+        out["gold"] = yh["GC=F"].where(yh["GC=F"] > 0)
+    else:
+        out["gold"] = None
     # Best-effort vol-curve tickers; missing -> neutral features downstream.
     try:
         vcloses, _ = _yf_prices(VOL_TICKERS)
+        out["vxn"] = vcloses["^VXN"] if "^VXN" in vcloses else None
         out["vix3m"] = vcloses["^VIX3M"] if "^VIX3M" in vcloses else None
         out["vvix"] = vcloses["^VVIX"] if "^VVIX" in vcloses else None
     except Exception:  # noqa: BLE001
-        out["vix3m"], out["vvix"] = None, None
+        out["vxn"], out["vix3m"], out["vvix"] = None, None, None
     df = pd.DataFrame(out)
     df.index = pd.to_datetime(df.index).tz_localize(None).normalize()
     df = df.reindex(price_index).ffill()
@@ -231,6 +251,8 @@ def build_from_prices(prices: pd.DataFrame, volumes: pd.DataFrame,
         c = prices[a]
         lr = log_rets[a]
         rets[f"{a}_ret"] = lr
+        if a == ASSETS[CASH_IDX]:
+            continue  # skip noisy technicals on the SGOV T-bill cash staircase
         feats[f"{a}_rsi"] = rsi(c) / 100 - 0.5
         feats[f"{a}_macd"] = macd_hist(c).clip(-2, 2)
         feats[f"{a}_mom20"] = lr.rolling(20, min_periods=15).sum().clip(-0.5, 0.5)
@@ -241,7 +263,7 @@ def build_from_prices(prices: pd.DataFrame, volumes: pd.DataFrame,
         volz = zscore(np.log(volumes[a] + 1)) if volumes[a].notna().any() else pd.Series(0.0, index=prices.index)
         feats[f"{a}_volz"] = volz.fillna(0.0).clip(-4, 4)
 
-    # ---- Macro features ----
+    # ---- Macro features (rates, credit, USD, Oil, Gold) ----
     vix = macro["vix"]
     feats["vix"] = vix.clip(5, 80) / 100
     feats["vix_pct"] = vix.rolling(252, min_periods=20).rank(pct=True).fillna(0.5)
@@ -261,9 +283,39 @@ def build_from_prices(prices: pd.DataFrame, volumes: pd.DataFrame,
     else:
         feats["hyg_ief"] = 0.0
 
-    # ---- Vol-timing features (v3): IV minus realised vol is the edge ----
-    spy_rv20 = log_rets["SPY"].rolling(20, min_periods=15).std() * np.sqrt(252) * 100
-    iv_rv = vix - spy_rv20  # vol points; > 0 means options are rich vs realised
+    # Oil features (inflation / energy-supply shock regime)
+    if "oil" in macro and macro["oil"].notna().any():
+        oil = macro["oil"].where(macro["oil"] > 0).ffill().bfill()
+        oil_lr = np.log(oil / oil.shift(1))
+        feats["oil_mom20"] = oil_lr.rolling(20, min_periods=15).sum().clip(-0.4, 0.4) * 2.5
+        feats["oil_mom60"] = oil_lr.rolling(60, min_periods=40).sum().clip(-0.6, 0.6) * 1.5
+        feats["oil_rv20"] = oil_lr.rolling(20, min_periods=15).std().clip(0.0, 0.08) * 10
+    else:
+        feats["oil_mom20"] = 0.0
+        feats["oil_mom60"] = 0.0
+        feats["oil_rv20"] = 0.0
+
+    # Gold features (real-rate / stagflation / flight-to-safety regime)
+    if "gold" in macro and macro["gold"].notna().any():
+        gold = macro["gold"].where(macro["gold"] > 0).ffill().bfill()
+        gold_lr = np.log(gold / gold.shift(1))
+        gold_mom20 = gold_lr.rolling(20, min_periods=15).sum()
+        mkt_mom20 = log_rets[BENCHMARK_ASSET].rolling(20, min_periods=15).sum()
+        feats["gold_mom20"] = gold_mom20.clip(-0.2, 0.2) * 5
+        feats["gold_mom60"] = gold_lr.rolling(60, min_periods=40).sum().clip(-0.4, 0.4) * 2.5
+        feats["gold_qqq_20"] = (gold_mom20 - mkt_mom20).clip(-0.3, 0.3) * 3
+    else:
+        feats["gold_mom20"] = 0.0
+        feats["gold_mom60"] = 0.0
+        feats["gold_qqq_20"] = 0.0
+
+    # ---- Vol-timing features: Nasdaq IV (^VXN, fallback 1.25 * ^VIX) minus QQQ RV ----
+    mkt_rv20 = log_rets[BENCHMARK_ASSET].rolling(20, min_periods=15).std() * np.sqrt(252) * 100
+    if "vxn" in macro and macro["vxn"].notna().sum() > 200:
+        iv_ref = macro["vxn"].ffill().fillna(vix * 1.25)
+    else:
+        iv_ref = vix * 1.25
+    iv_rv = iv_ref - mkt_rv20  # vol points; > 0 means options are rich vs realised
     feats["iv_rv"] = iv_rv.clip(-20, 30) / 20
     feats["iv_rv_pct"] = iv_rv.rolling(252, min_periods=20).rank(pct=True).fillna(0.5)
     if "vix3m" in macro and macro["vix3m"].notna().any():
@@ -273,8 +325,8 @@ def build_from_prices(prices: pd.DataFrame, volumes: pd.DataFrame,
     feats["term_slope"] = term_slope.clip(-10, 10) / 5
     vix_chg5 = vix - vix.shift(5)
     feats["vix_chg5"] = vix_chg5.clip(-10, 10) / 5
-    spy_low5 = prices["SPY"].rolling(5, min_periods=3).min()
-    feats["turn"] = ((vix_chg5 < -1.0) & (prices["SPY"] >= spy_low5)).astype(float)
+    mkt_low5 = prices[BENCHMARK_ASSET].rolling(5, min_periods=3).min()
+    feats["turn"] = ((vix_chg5 < -1.0) & (prices[BENCHMARK_ASSET] >= mkt_low5)).astype(float)
     if "vvix" in macro and macro["vvix"].notna().any():
         feats["vvix"] = macro["vvix"].clip(50, 200) / 100
     else:
@@ -323,8 +375,14 @@ def make_synthetic(n_days: int = 1965, seed: int = 7):
                       + rng.normal(0, 0.5, n_days), index=dates)
     vvix = pd.Series(np.where(regime == 1, 130, 90) + rng.normal(0, 5, n_days),
                      index=dates).clip(60, 200)
+    oil = pd.Series(70 * np.exp(np.cumsum(rng.normal(0.0001, 0.02, n_days))), index=dates)
+    gold = pd.Series(
+        180 * np.exp(np.cumsum(np.where(regime == 1, 0.0008, 0.0002) + 0.009 * rng.standard_normal(n_days))),
+        index=dates,
+    )
     macro = pd.DataFrame({
-        "vix": vix, "tnx": pd.Series(4.0 + rng.normal(0, 0.3, n_days), index=dates),
+        "vix": vix, "vxn": vix * 1.2,
+        "tnx": pd.Series(4.0 + rng.normal(0, 0.3, n_days), index=dates),
         "dgs10": pd.Series(4.0 + rng.normal(0, 0.3, n_days), index=dates),
         "dgs2": pd.Series(3.5 + rng.normal(0, 0.3, n_days), index=dates),
         "hy": pd.Series(4.0 + rng.normal(0, 0.5, n_days), index=dates),
@@ -332,6 +390,7 @@ def make_synthetic(n_days: int = 1965, seed: int = 7):
         "hyg": pd.Series(100 * np.exp(np.cumsum(rng.normal(0, 0.005, n_days))), index=dates),
         "ief": pd.Series(100 * np.exp(np.cumsum(rng.normal(0, 0.003, n_days))), index=dates),
         "fvx": pd.Series(3.8 + rng.normal(0, 0.3, n_days), index=dates),
+        "oil": oil, "gold": gold,
         "vix3m": vix3m, "vvix": vvix,
     })
     return build_from_prices(pd.DataFrame(closes), pd.DataFrame(volumes), macro)
@@ -351,6 +410,9 @@ def build_dataset(refresh: bool = False, synthetic: bool = False):
         cache_ok = (
             cached_rets == ret_cols
             and sw.shape == (len(df), len(STRATEGIES), len(ASSETS))
+            and "oil_mom20" in df.columns
+            and "gold_mom20" in df.columns
+            and f"{ASSETS[CASH_IDX]}_rsi" not in df.columns
             and len(df) > 0
             and df.index[0] <= pd.Timestamp(START_DATE) + pd.Timedelta(days=15)
         )

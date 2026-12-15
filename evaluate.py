@@ -1,7 +1,7 @@
 """Evaluation script: compare SAC policy against benchmarks strategies
 Benchmarks: SAC / equal-weight assets / equal-weight strategies /
 best single strategy (selected on training set, not test set) /
-random strategy weights / SPY buy-and-hold. Also evaluates on the VIX > 25 subset.
+random strategy weights / QQQ buy-and-hold. Also evaluates on the VIX > 25 subset.
 """
 from __future__ import annotations
 
@@ -17,6 +17,7 @@ from stable_baselines3.common.vec_env import DummyVecEnv, VecNormalize
 
 from config import (
     ASSETS,
+    BENCHMARK_ASSET,
     CASH_IDX,
     FEE,
     MODEL_DIR,
@@ -116,9 +117,9 @@ def main():
     rand_w = np.einsum("tk,tkn->tn",
                        rng.dirichlet(np.ones(N_STRAT), size=n_test), test_w)
     rand_vals, rand_to = run_weights(test_rets, rand_w)
-    spy_w = np.zeros((n_test, len(ASSETS)))
-    spy_w[:, ASSETS.index("SPY")] = 1.0
-    spy_vals, spy_to = run_weights(test_rets, spy_w)
+    bh_w = np.zeros((n_test, len(ASSETS)))
+    bh_w[:, ASSETS.index(BENCHMARK_ASSET)] = 1.0
+    bh_vals, bh_to = run_weights(test_rets, bh_w)
 
     d0, d1 = test_df.index[0], test_df.index[-1]
     rows = []
@@ -127,7 +128,7 @@ def main():
                         ("Equal-Weight Strategies", eqw_strat_vals, eqw_s_to),
                         (f"Best Single ({STRATEGIES[best_k]})", best_vals, best_to),
                         ("Random Strategy Weights", rand_vals, rand_to),
-                        ("SPY Buy & Hold", spy_vals, spy_to)]:
+                        (f"{BENCHMARK_ASSET} Buy & Hold", bh_vals, bh_to)]:
         s = perf_stats(v)
         s["avg daily turnover"] = f"{to:.2%}"
         rows.append(pd.Series(s, name=name))
@@ -145,7 +146,7 @@ def main():
         series = {
             "SAC": sac_daily,
             "Equal-Weight Strategies": np.diff(np.log(eqw_strat_vals)),
-            "SPY": np.diff(np.log(spy_vals)),
+            BENCHMARK_ASSET: np.diff(np.log(bh_vals)),
         }
         for name, r in series.items():
             rs = r[stress[1:len(r) + 1]] if len(r) >= stress.sum() else r
@@ -154,7 +155,7 @@ def main():
     plt.figure(figsize=(10, 5))
     for name, v in [("SAC", vals), ("equal assets", eqw_assets_vals),
                     ("equal strategies", eqw_strat_vals),
-                    ("best single", best_vals), ("SPY", spy_vals)]:
+                    ("best single", best_vals), (BENCHMARK_ASSET, bh_vals)]:
         plt.plot(v, label=name)
     plt.yscale("log")
     plt.legend()

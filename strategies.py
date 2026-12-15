@@ -8,17 +8,27 @@ is no look-ahead bias.
 import numpy as np
 import pandas as pd
 
-from config import (ASSETS, CASH_IDX, STRATEGIES, IV_RV_RISK_ON,
-                    IV_RV_DEFENSIVE, TERM_INVERSION, VIX_STRESS)
+from config import (ASSETS, BENCHMARK_ASSET, CASH_IDX, STRATEGIES, IV_RV_RISK_ON,
+                    IV_RV_DEFENSIVE, TARGET_VOL, TERM_INVERSION, VIX_STRESS)
+
+
+RISK_ON_WEIGHTS = {
+    "QQQ": 1.0,
+}
+DEFENSIVE_WEIGHTS = {
+    "SGOV": 1.0,
+}
 
 
 def _trend(prices: pd.DataFrame) -> pd.DataFrame:
-    """Time-series momentum: 120d winners get weight, all-negative -> SGOV.
-    """
+    """Time-series momentum: 120d winners get weight (excluding cash leg yield
+    from competing with risky momentum), all-negative or 20d fade -> 100% SGOV,
+    laddered via a 3-day EMA."""
     ret120 = np.log(prices / prices.shift(120))
     ret20 = np.log(prices / prices.shift(20))
     score = ret120.clip(lower=0)
     score[ret20 < 0] = 0.0
+    score.iloc[:, CASH_IDX] = 0.0
     s = score.sum(axis=1)
     w = score.div(s, axis=0).fillna(0.0)
     all_neg = s <= 0
@@ -32,11 +42,10 @@ def _trend(prices: pd.DataFrame) -> pd.DataFrame:
 
 
 def _mean_reversion(prices: pd.DataFrame) -> pd.DataFrame:
-    """Mean reversion: the biggest 20d losers get the most weight; all up
-    -> 100% SGOV. Self-exits: once an asset's 20d return recovers to >= 0,
-    its score drops to zero, so the strategy takes profit automatically."""
+    """Mean reversion: 20d dip in risky asset -> buy; recovered (>= 0) -> 100% SGOV."""
     ret20 = np.log(prices / prices.shift(20))
     score = (-ret20).clip(lower=0)
+    score.iloc[:, CASH_IDX] = 0.0
     s = score.sum(axis=1)
     w = score.div(s, axis=0).fillna(0.0)
     all_pos = s <= 0
@@ -46,29 +55,20 @@ def _mean_reversion(prices: pd.DataFrame) -> pd.DataFrame:
 
 
 def _risk_parity(log_rets: pd.DataFrame) -> pd.DataFrame:
-    """Risk parity: weights inversely proportional to 20d realised vol, with
-    a vol floor so the SGOV weight cannot explode."""
+    """Volatility-targeted risk budgeting for single risky asset + cash:
+    scales QQQ exposure to TARGET_VOL (15% annualised), parking the rest in SGOV."""
+    if len(ASSETS) == 2 and BENCHMARK_ASSET in log_rets.columns:
+        ann_rv = log_rets[BENCHMARK_ASSET].rolling(20, min_periods=15).std() * np.sqrt(252)
+        w_risk = (TARGET_VOL / ann_rv.clip(lower=0.05)).clip(0.0, 1.0).fillna(0.5)
+        w = pd.DataFrame(0.0, index=log_rets.index, columns=ASSETS)
+        w[BENCHMARK_ASSET] = w_risk
+        w[ASSETS[CASH_IDX]] = 1.0 - w_risk
+        return w
     rv = log_rets.rolling(20, min_periods=15).std()
     inv = 1.0 / rv.clip(lower=0.002)
     return inv.div(inv.sum(axis=1), axis=0)
 
 
-RISK_ON_WEIGHTS = {
-    "QQQ": 0.30,
-    "SPY": 0.20,
-    "XLC": 0.10,
-    "XLF": 0.10,
-    "XLI": 0.10,
-    "XLE": 0.10,
-    "XLV": 0.05,
-    "XLU": 0.05,
-}
-# utilities + healthcare + cash
-DEFENSIVE_WEIGHTS = {
-    "XLV": 0.15,
-    "XLU": 0.25,
-    "SGOV": 0.60,
-}
 
 
 def _defensive(macro: pd.DataFrame) -> pd.DataFrame:
@@ -90,23 +90,24 @@ def _defensive(macro: pd.DataFrame) -> pd.DataFrame:
 
 
 def _vol_timing(prices: pd.DataFrame, macro: pd.DataFrame) -> pd.DataFrame:
-    """Vol-timing strategy: three states driven by the IV-RV edge, the VIX
-    term structure and the VIX turn signal.
+    """
+    Vol-timing strategy: three states driven by the IV-RV edge(differnce of implied volitility and realised volatility), the VIX
+    term structure and the VIX turn signal.  IV-RV can become wide at the beginning of a crash
 
-    - risk-on: IV-RV is wide (> 5 vol points) AND vol is falling or turning
-      (VIX down over 5 days, or VIX fell > 1 point while SPY held its 5d low).
-      Full growth tilt.
+    - risk-on: IV-RV is wide (> 5 vol points) and vol is falling or turning
+      (VIX down over 5 days, or VIX fell > 1 point while QQQ held its 5d low).
+      100% QQQ.
     - defensive: IV-RV < 0 (no edge), or the term structure is inverted
-      (3M IV - VIX < -2), or VIX > 30. Same defensive mix as _defensive.
-    - middle (default): half the growth tilt, half cash.
+      (3M IV - VIX < -2), or VIX > 30. 100% SGOV.
+    - middle (default): 50% QQQ / 50% SGOV.
     """
     vix = macro["vix"]
     iv_rv = macro["iv_rv"]
     slope = macro["term_slope"]
     vix_chg5 = macro["vix_chg5"]
-    spy = prices["SPY"]
-    low5 = spy.rolling(5, min_periods=3).min()
-    turn = (vix_chg5 < -1.0) & (spy >= low5)
+    mkt = prices[BENCHMARK_ASSET]
+    low5 = mkt.rolling(5, min_periods=3).min()
+    turn = (vix_chg5 < -1.0) & (mkt >= low5)
     risk_on = (iv_rv > IV_RV_RISK_ON) & ((vix_chg5 < 0) | turn)
     defensive = (iv_rv < IV_RV_DEFENSIVE) | (slope < TERM_INVERSION) | (vix > VIX_STRESS)
 
