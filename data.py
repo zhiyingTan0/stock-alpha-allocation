@@ -176,6 +176,14 @@ def fetch_macro(price_index: pd.Index) -> pd.DataFrame:
         except Exception:  # noqa: BLE001
             pass
     out["vix"] = yh["^VIX"] if "^VIX" in yh else fred.get("VIXCLS")
+    # SPY macro index price (used strictly for S&P 500 macro realised vol & turn signal, not traded)
+    if "SPY" in yh and yh["SPY"].notna().sum() > 200:
+        out["spy"] = yh["SPY"]
+    else:
+        try:
+            out["spy"] = _nasdaq_price("SPY")
+        except Exception:  # noqa: BLE001
+            out["spy"] = None
     # 10y us treasury yield (real time data)
     out["tnx"] = yh["^TNX"] if "^TNX" in yh else fred.get("DGS10")
     out["dgs2"] = fred.get("DGS2")
@@ -203,14 +211,13 @@ def fetch_macro(price_index: pd.Index) -> pd.DataFrame:
         out["gold"] = yh["GC=F"].where(yh["GC=F"] > 0)
     else:
         out["gold"] = None
-    # Best-effort vol-curve tickers; missing -> neutral features downstream.
+    # Best-effort S&P 500 vol-curve / vol-of-vol tickers; missing -> neutral features downstream.
     try:
         vcloses, _ = _yf_prices(VOL_TICKERS)
-        out["vxn"] = vcloses["^VXN"] if "^VXN" in vcloses else None
         out["vix3m"] = vcloses["^VIX3M"] if "^VIX3M" in vcloses else None
         out["vvix"] = vcloses["^VVIX"] if "^VVIX" in vcloses else None
     except Exception:  # noqa: BLE001
-        out["vxn"], out["vix3m"], out["vvix"] = None, None, None
+        out["vix3m"], out["vvix"] = None, None
     df = pd.DataFrame(out)
     df.index = pd.to_datetime(df.index).tz_localize(None).normalize()
     df = df.reindex(price_index).ffill()
@@ -313,13 +320,15 @@ def build_from_prices(prices: pd.DataFrame, volumes: pd.DataFrame,
         feats["gold_mom60"] = 0.0
         feats["gold_qqq_20"] = 0.0
 
-    # ---- Vol-timing features: Nasdaq IV (^VXN, fallback 1.25 * ^VIX) minus QQQ RV ----
-    mkt_rv20 = log_rets[BENCHMARK_ASSET].rolling(20, min_periods=15).std() * np.sqrt(252) * 100
-    if "vxn" in macro and macro["vxn"].notna().sum() > 200:
-        iv_ref = macro["vxn"].ffill().fillna(vix * 1.25)
+    # ---- Vol-timing features: S&P 500 macro IV (^VIX) vs S&P 500 macro RV (SPY 20d RV) ----
+    if "spy" in macro and macro["spy"].notna().any():
+        spy = macro["spy"].where(macro["spy"] > 0).ffill().bfill()
     else:
-        iv_ref = vix * 1.25
-    iv_rv = iv_ref - mkt_rv20  # vol points; > 0 means options are rich vs realised
+        spy = prices[BENCHMARK_ASSET]
+    spy_lr = np.log(spy / spy.shift(1))
+    spy_rv20 = spy_lr.rolling(20, min_periods=15).std() * np.sqrt(252) * 100
+    feats["spy_rv20"] = spy_rv20.clip(5, 80) / 100
+    iv_rv = vix - spy_rv20  # S&P 500 IV minus S&P 500 20d RV (vol points, matched S&P 500 macro underlying)
     feats["iv_rv"] = iv_rv.clip(-20, 30) / 20
     feats["iv_rv_pct"] = iv_rv.rolling(252, min_periods=20).rank(pct=True).fillna(0.5)
     if "vix3m" in macro and macro["vix3m"].notna().any():
@@ -329,8 +338,9 @@ def build_from_prices(prices: pd.DataFrame, volumes: pd.DataFrame,
     feats["term_slope"] = term_slope.clip(-10, 10) / 5
     vix_chg5 = vix - vix.shift(5)
     feats["vix_chg5"] = vix_chg5.clip(-10, 10) / 5
-    mkt_low5 = prices[BENCHMARK_ASSET].rolling(5, min_periods=3).min()
-    feats["turn"] = ((vix_chg5 < -1.0) & (prices[BENCHMARK_ASSET] >= mkt_low5)).astype(float)
+    spy_low5 = spy.rolling(5, min_periods=3).min()
+    turn_s = ((vix_chg5 < -1.0) & (spy >= spy_low5)).astype(float)
+    feats["turn"] = turn_s
     if "vvix" in macro and macro["vvix"].notna().any():
         feats["vvix"] = macro["vvix"].clip(50, 200) / 100
     else:
@@ -339,7 +349,7 @@ def build_from_prices(prices: pd.DataFrame, volumes: pd.DataFrame,
     # ---- Strategy weights + trailing strategy returns ----
     macro_small = pd.DataFrame({
         "vix": vix, "curve": curve, "iv_rv": iv_rv,
-        "term_slope": term_slope, "vix_chg5": vix_chg5,
+        "term_slope": term_slope, "vix_chg5": vix_chg5, "turn": turn_s,
         "tnx_chg20": tnx_chg20_raw, "oil_mom20": oil_mom20_raw,
         "hyg_ief_20": hyg_ief_raw, "gold_qqq_20": gold_qqq_raw,
     })
@@ -390,8 +400,12 @@ def make_synthetic(n_days: int | None = None, seed: int = 7):
         180 * np.exp(np.cumsum(np.where(regime == 1, 0.0008, 0.0002) + 0.009 * rng.standard_normal(n_days))),
         index=dates,
     )
+    spy_syn = pd.Series(
+        100 * np.exp(np.cumsum(drifts[regime] + vols[regime] * 0.8 * rng.standard_normal(n_days))),
+        index=dates,
+    )
     macro = pd.DataFrame({
-        "vix": vix, "vxn": vix * 1.2,
+        "vix": vix, "spy": spy_syn,
         "tnx": pd.Series(4.0 + rng.normal(0, 0.3, n_days), index=dates),
         "dgs10": pd.Series(4.0 + rng.normal(0, 0.3, n_days), index=dates),
         "dgs2": pd.Series(3.5 + rng.normal(0, 0.3, n_days), index=dates),
@@ -425,6 +439,8 @@ def build_dataset(refresh: bool = False, synthetic: bool = False):
             and sw.shape == (len(df), len(STRATEGIES), len(ASSETS))
             and "oil_mom20" in df.columns
             and "gold_mom20" in df.columns
+            and "spy_rv20" in df.columns
+            and "vxn" not in df.columns
             and f"{ASSETS[CASH_IDX]}_rsi" not in df.columns
             and len(df) > 0
             and df.index[0] <= pd.Timestamp(START_DATE) + pd.Timedelta(days=15)

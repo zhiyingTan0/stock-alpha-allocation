@@ -5,6 +5,7 @@ rule-based base strategies, and the final asset weights are
 Σ (strategy weight × that strategy's target weights).
 
 ## Model
+
 SAC (Soft Actor-Critic) model is implemented here. The output is not simple buy/sell signal, but the weights of 6 different strategies.
 The actor is the policy, Given a state, it outputs a distribution over actions (a Gaussian: mean + spread), and an action is sampled from it.
 The critic is a value estimator, 2 q-network that predict the long-run reward of taking a given action in a given state. he actor improves by shifting toward actions the critic rates highly. The critic netwok improves by checking its predictionaginst actual rewards.
@@ -44,7 +45,7 @@ QQQ (Nasdaq-100 macro equity exposure) + SGOV (0–3M T-bill cash leg, earns ris
 - **mean_reversion**: buys 20d QQQ dips (`100% QQQ`); self-exits to `100% SGOV` once the 20d return recovers to `>= 0`.
 - **risk_parity**: 15% annualised volatility targeting on QQQ (`clip(0.15 / RV_20, 0, 1)`), parking the remainder in SGOV.
 - **defensive**: VIX > 25, inverted curve, or IV−RV < 0 -> `100% SGOV`; VIX < 15 -> `100% QQQ`; `50% QQQ / 50% SGOV` otherwise.
-- **vol_timing**: three states from the IV−RV edge (`^VXN` minus QQQ 20d RV), the VIX term structure, and the VIX turn signal (`100% QQQ` risk-on, `100% SGOV` defensive, or `50% QQQ / 50% SGOV` middle).
+- **vol_timing**: three states from macro S&P 500 vol signals: the IV−RV edge (`^VIX` minus `SPY` 20d RV), the VIX term structure (`VIX3M − VIX`), and the S&P 500 VIX turn signal (`100% QQQ` risk-on, `100% SGOV` defensive, or `50% QQQ / 50% SGOV` middle).
 - **macro_regime**: cross-asset macro score across 4 pillars (10Y rate momentum, Oil 20d shock, HYG−IEF credit appetite, and Gold−QQQ flight-to-safety), mapping total score into `{0%, 25%, 50%, 75%, 100%} QQQ`.
 
 The options 60% profit-take rule has no direct stock equivalent, so it maps
@@ -62,9 +63,7 @@ profit number.
   BAMLH0A0HYM2), USD 20d change, credit risk appetite (HYG−IEF 20d return gap),
   **Oil** (`USO` / Brent fallback: 20d/60d momentum & 20d realised vol), and
   **Gold** (`GLD` / `GC=F` fallback: 20d/60d momentum & 20d Gold−QQQ flight-to-safety gap).
-- **Vol timing**: IV−RV spread (`^VXN`, fallback `1.25 × ^VIX`, minus QQQ 20d realised vol) and
-  its 252d percentile, VIX term-structure slope (VIX3M − VIX), 5d VIX change,
-  a VIX-turn flag (VIX fell > 1pt while QQQ held its 5d low), VVIX.
+- **Vol timing (macro S&P 500 volatility regime)**: S&P 500 20d realised vol (`spy_rv20`), S&P 500 IV−RV spread (`^VIX` minus `SPY` 20d realised vol) and its 252d percentile, VIX term-structure slope (`VIX3M − VIX`), 5d VIX change, a macro VIX-turn flag (`VIX` fell > 1pt while `SPY` held its 5d low), and `VVIX`.
 - **Strategy momentum**: each base strategy's trailing 10d realised return,
   so the agent learns which strategy is working in the current regime.
 
@@ -95,7 +94,7 @@ compliance issue (no real money is traded).
 - ETF prices: Yahoo Finance (yfinance, adjusted) -> Nasdaq official API
   fallback (unadjusted) on failure.
 - Macro: FRED direct CSV (DGS2/DGS10/T10Y2Y/BAMLH0A0HYM2/VIXCLS/DTWEXBGS/DCOILBRENTEU),
-  Yahoo ^VIX/^TNX/^FVX/^IRX/HYG/IEF/USO/CL=F/GLD/GC=F; ^VXN/^VIX3M/^VVIX best-effort.
+  Yahoo SPY/^VIX/^TNX/^FVX/^IRX/HYG/IEF/USO/CL=F/GLD/GC=F; ^VIX3M/^VVIX best-effort.
 - First fetch takes ~2–4 minutes; results are cached in `data/cache/`.
 
 ## Honest notes

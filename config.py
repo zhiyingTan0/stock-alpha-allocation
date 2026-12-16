@@ -23,11 +23,11 @@ STRATEGIES = ["trend", "fast_trend", "mean_reversion", "risk_parity",
 N_STRAT = len(STRATEGIES)
 
 # Macro tickers (Yahoo; FRED series in data.py)
-# VIX, 10Y/5Y/3M Treasury yields, HYG/IEF credit, US Dollar (DXY), Oil (USO/CL=F), Gold (GLD/GC=F)
-MACRO_TICKERS = ["^VIX", "^TNX", "^FVX", "^IRX", "HYG", "IEF", "DX-Y.NYB",
+# SPY (S&P 500 macro index for RV), VIX (S&P 500 IV), Treasury yields, HYG/IEF credit, USD (DXY), Oil, Gold
+MACRO_TICKERS = ["SPY", "^VIX", "^TNX", "^FVX", "^IRX", "HYG", "IEF", "DX-Y.NYB",
                  "USO", "CL=F", "GLD", "GC=F"]
-# Best-effort vol tickers (^VXN = Nasdaq-100 IV for QQQ; ^VIX3M / ^VVIX = vol curve/vol-of-vol)
-VOL_TICKERS = ["^VXN", "^VIX3M", "^VVIX"]
+# Best-effort S&P 500 vol-curve / vol-of-vol tickers
+VOL_TICKERS = ["^VIX3M", "^VVIX"]
 
 WARMUP_START = "2015-06-01" # pre-2020 history so 120d rolling features are ready on 2020-01-02
 START_DATE = "2016-01-01"   # training data start

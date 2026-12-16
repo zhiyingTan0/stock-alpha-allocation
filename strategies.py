@@ -100,26 +100,29 @@ def _defensive(macro: pd.DataFrame) -> pd.DataFrame:
 
 def _vol_timing(prices: pd.DataFrame, macro: pd.DataFrame) -> pd.DataFrame:
     """
-    Vol-timing strategy: three states driven by the IV-RV edge(differnce of implied volitility and realised volatility), 
-    the VIX term structure and the VIX turn signal.  
+    Vol-timing strategy: three states driven by macro S&P 500 vol signals:
+    the S&P 500 IV-RV edge (VIX minus SPY 20d realised vol),
+    the VIX term structure (VIX3M - VIX), and the S&P 500 VIX turn signal.
     IV-RV can become wide at the beginning of a crash
 
     - risk-on: IV-RV is wide (> 5 vol points) and vol is falling or turning
-      (VIX down over 5 days, or VIX fell > 1 point while QQQ held its 5d low).
+      (VIX down over 5 days, or VIX fell > 1 point while SPY held its 5d low).
       100% QQQ -> about to bounce uptrend
     - defensive: IV-RV < 0 (no edge), or the term structure is inverted
-      (3M IV - VIX < -2), or VIX > 30. -> about to crash100% SGOV.
+      (VIX3M - VIX < -2), or VIX > 30. -> about to crash, 100% SGOV.
     - middle (default): 50% QQQ / 50% SGOV.
     """
     vix = macro["vix"]
     iv_rv = macro["iv_rv"]
-    #term structure slope = 3M IV minus VIX
+    # S&P 500 term structure slope = VIX3M minus VIX
     slope = macro["term_slope"]
     vix_chg5 = macro["vix_chg5"]
-    mkt = prices[BENCHMARK_ASSET]
-    low5 = mkt.rolling(5, min_periods=3).min()
-    # VIX turn signal: VIX fell > 1 point while QQQ held its 5-day low
-    turn = (vix_chg5 < -1.0) & (mkt >= low5)
+    # S&P 500 VIX turn signal: VIX fell > 1 point while SPY held its 5-day low
+    if "turn" in macro:
+        turn = macro["turn"] > 0.5
+    else:
+        mkt = prices[BENCHMARK_ASSET]
+        turn = (vix_chg5 < -1.0) & (mkt >= mkt.rolling(5, min_periods=3).min())
     risk_on = (iv_rv > IV_RV_RISK_ON) & ((vix_chg5 < 0) | turn)
     defensive = (iv_rv < IV_RV_DEFENSIVE) | (slope < TERM_INVERSION) | (vix > VIX_STRESS)
 
