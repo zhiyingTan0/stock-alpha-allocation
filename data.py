@@ -5,12 +5,6 @@ All free, no API key. Fetches are cached in data/cache/.
 `--synthetic` mode runs the full pipeline offline (verifies the code, draws
 no conclusions).
 
-v3 changes vs v2:
-- New vol-timing features: IV-RV spread (VIX minus SPY 20d realised vol),
-  its 252d percentile, VIX term-structure slope (VIX3M - VIX), 5d VIX change,
-  a VIX-turn flag (VIX fell > 1pt while SPY held its 5d low), and VVIX.
-  VIX3M / VVIX are fetched best-effort; if Yahoo lacks them the features
-  degrade to neutral values instead of breaking the build.
 - Strategy trailing returns use the 10d window (was 20d).
 """
 from __future__ import annotations
@@ -182,8 +176,10 @@ def fetch_macro(price_index: pd.Index) -> pd.DataFrame:
         except Exception:  # noqa: BLE001
             pass
     out["vix"] = yh["^VIX"] if "^VIX" in yh else fred.get("VIXCLS")
+    # 10y us treasury yield (real time data)
     out["tnx"] = yh["^TNX"] if "^TNX" in yh else fred.get("DGS10")
     out["dgs2"] = fred.get("DGS2")
+    # 10Y us market yield (daily data)
     out["dgs10"] = fred.get("DGS10")
     out["hy"] = fred.get("BAMLH0A0HYM2")
     out["dxy"] = yh["DX-Y.NYB"] if "DX-Y.NYB" in yh else fred.get("DTWEXBGS")
@@ -268,6 +264,7 @@ def build_from_prices(prices: pd.DataFrame, volumes: pd.DataFrame,
     feats["vix"] = vix.clip(5, 80) / 100
     feats["vix_pct"] = vix.rolling(252, min_periods=20).rank(pct=True).fillna(0.5)
     feats["tnx"] = macro["tnx"].clip(0, 8) / 10
+    #curve indicates the yield curve slope (10Y-2Y): inverted curve < 0
     if macro["dgs10"].notna().any() and macro["dgs2"].notna().any():
         curve = macro["dgs10"] - macro["dgs2"]
     else:  # fall back to a 10Y-2Y proxy
@@ -361,7 +358,7 @@ def build_from_prices(prices: pd.DataFrame, volumes: pd.DataFrame,
     ret_cols = list(rets.keys())
     return df, feature_cols, ret_cols, strat_w
 
-
+# ================= 4. Synthetic data (offline pipeline check only, not using actual data) =================
 def make_synthetic(n_days: int = 1965, seed: int = 7):
     """Synthetic data: regime-switching GBM + synthetic macro. Offline
     pipeline check only (covers 2019 warmup + 2020-2025 train + 2026 test)."""

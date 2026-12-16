@@ -111,5 +111,5 @@ compliance issue (no real money is traded).
 
 
 ## improvment
-1. another fator: oil price, gold price, JPN interest rate
-2. once strategy tends to converge, should not Gaussian anymore, take 1 single action for certain?
+1. once strategy tends to converge, should not Gaussian anymore, take 1 single action for certain?
+2. parameter tuning: ma should 20d, 50d, 60d etc. which one has the best performance
