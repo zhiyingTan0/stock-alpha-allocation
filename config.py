@@ -28,9 +28,9 @@ CASH_IDX = ASSETS.index("SGOV")
 BENCHMARK_ASSET = "QQQ"
 TARGET_VOL = 0.15  # 15% annualised target vol for the risk_parity (vol-target) sleeve
 
-# ---------------- Strategy: the RL allocates across these 6 ----------------
-STRATEGIES = ["trend", "mean_reversion", "risk_parity",
-              "defensive", "vol_timing", "equal_weight"]
+# ---------------- Strategy: the RL allocates across these 7 ----------------
+STRATEGIES = ["trend", "fast_trend", "mean_reversion", "risk_parity",
+              "defensive", "vol_timing", "macro_regime"]
 N_STRAT = len(STRATEGIES)
 
 # Macro tickers (Yahoo; FRED series in data.py)

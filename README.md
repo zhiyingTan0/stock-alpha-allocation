@@ -1,6 +1,6 @@
 # Stock/ETF Adaptive Alpha Strategy Allocation — v3
 
-The RL agent does not allocate assets directly. It allocates across 6
+The RL agent does not allocate assets directly. It allocates across 7
 rule-based base strategies, and the final asset weights are
 Σ (strategy weight × that strategy's target weights).
 
@@ -29,7 +29,7 @@ python evaluate.py
 |---|---|
 | `config.py` | Universe / strategy zoo / fees / penalties / SAC hyperparameters |
 | `data.py` | Yahoo prices + FRED macro + feature engineering + cache |
-| `strategies.py` | 6 base strategies, all using only data known at the close, no look-ahead |
+| `strategies.py` | 7 base strategies, all using only data known at the close, no look-ahead |
 | `env.py` | Strategy-weight env: action -> softmax -> strategy weights -> asset weights |
 | `train.py` / `evaluate.py` | Training / evaluation (6 baselines + stress-day subset) |
 
@@ -37,14 +37,15 @@ python evaluate.py
 
 QQQ (Nasdaq-100 macro equity exposure) + SGOV (0–3M T-bill cash leg, earns risk-free yield). Primary market benchmark: **QQQ Buy & Hold**.
 
-## Strategy zoo (6)
+## Strategy  (7)
 
-- **trend**: 120d QQQ momentum with a 20d fade filter and 3-day EMA laddered entry/exit (100% SGOV when momentum fades).
+- **trend**: 60d QQQ momentum with a 20d fade filter and 3-day EMA laddered entry/exit (`100% SGOV` when momentum fades).
+- **fast_trend**: 20d / 50d moving-average crossover on QQQ (`100% QQQ` when `QQQ > SMA50` and `SMA20 > SMA50`, `50/50` when one holds, `100% SGOV` when both are below `SMA50`).
 - **mean_reversion**: buys 20d QQQ dips (`100% QQQ`); self-exits to `100% SGOV` once the 20d return recovers to `>= 0`.
 - **risk_parity**: 15% annualised volatility targeting on QQQ (`clip(0.15 / RV_20, 0, 1)`), parking the remainder in SGOV.
 - **defensive**: VIX > 25, inverted curve, or IV−RV < 0 -> `100% SGOV`; VIX < 15 -> `100% QQQ`; `50% QQQ / 50% SGOV` otherwise.
 - **vol_timing**: three states from the IV−RV edge (`^VXN` minus QQQ 20d RV), the VIX term structure, and the VIX turn signal (`100% QQQ` risk-on, `100% SGOV` defensive, or `50% QQQ / 50% SGOV` middle).
-- **equal_weight**: `50% QQQ / 50% SGOV` balanced anchor.
+- **macro_regime**: cross-asset macro score across 4 pillars (10Y rate momentum, Oil 20d shock, HYG−IEF credit appetite, and Gold−QQQ flight-to-safety), mapping total score into `{0%, 25%, 50%, 75%, 100%} QQQ`.
 
 The options 60% profit-take rule has no direct stock equivalent, so it maps
 to dynamic profit-taking inside the strategies: trend exits when momentum

@@ -274,37 +274,44 @@ def build_from_prices(prices: pd.DataFrame, volumes: pd.DataFrame,
         curve = macro["tnx"] - macro["fvx"]
     feats["curve"] = curve.clip(-2, 4) / 2
     feats["curve_chg20"] = (curve - curve.shift(20)).clip(-1, 1)
-    feats["tnx_chg20"] = (macro["tnx"] - macro["tnx"].shift(20)).clip(-1.5, 1.5) / 2
+    tnx_chg20_raw = macro["tnx"] - macro["tnx"].shift(20)
+    feats["tnx_chg20"] = tnx_chg20_raw.clip(-1.5, 1.5) / 2
     feats["hy_spread"] = macro["hy"].fillna(4.0).clip(2, 12) / 10
     feats["dxy_chg20"] = np.log(macro["dxy"] / macro["dxy"].shift(20)).clip(-0.1, 0.1) * 10
     if "hyg" in macro and "ief" in macro and macro["hyg"].notna().any() and macro["ief"].notna().any():
-        feats["hyg_ief"] = (np.log(macro["hyg"] / macro["hyg"].shift(20))
-                            - np.log(macro["ief"] / macro["ief"].shift(20))).clip(-0.2, 0.2) * 5
+        hyg_ief_raw = np.log(macro["hyg"] / macro["hyg"].shift(20)) - np.log(macro["ief"] / macro["ief"].shift(20))
+        feats["hyg_ief"] = hyg_ief_raw.clip(-0.2, 0.2) * 5
     else:
+        hyg_ief_raw = pd.Series(0.0, index=prices.index)
         feats["hyg_ief"] = 0.0
 
     # Oil features (inflation / energy-supply shock regime)
     if "oil" in macro and macro["oil"].notna().any():
         oil = macro["oil"].where(macro["oil"] > 0).ffill().bfill()
         oil_lr = np.log(oil / oil.shift(1))
-        feats["oil_mom20"] = oil_lr.rolling(20, min_periods=15).sum().clip(-0.4, 0.4) * 2.5
+        oil_mom20_raw = oil_lr.rolling(20, min_periods=15).sum()
+        feats["oil_mom20"] = oil_mom20_raw.clip(-0.4, 0.4) * 2.5
         feats["oil_mom60"] = oil_lr.rolling(60, min_periods=40).sum().clip(-0.6, 0.6) * 1.5
         feats["oil_rv20"] = oil_lr.rolling(20, min_periods=15).std().clip(0.0, 0.08) * 10
     else:
+        oil_mom20_raw = pd.Series(0.0, index=prices.index)
         feats["oil_mom20"] = 0.0
         feats["oil_mom60"] = 0.0
         feats["oil_rv20"] = 0.0
 
     # Gold features (real-rate / stagflation / flight-to-safety regime)
+    # gold price and the momentum
     if "gold" in macro and macro["gold"].notna().any():
         gold = macro["gold"].where(macro["gold"] > 0).ffill().bfill()
         gold_lr = np.log(gold / gold.shift(1))
         gold_mom20 = gold_lr.rolling(20, min_periods=15).sum()
         mkt_mom20 = log_rets[BENCHMARK_ASSET].rolling(20, min_periods=15).sum()
+        gold_qqq_raw = gold_mom20 - mkt_mom20
         feats["gold_mom20"] = gold_mom20.clip(-0.2, 0.2) * 5
         feats["gold_mom60"] = gold_lr.rolling(60, min_periods=40).sum().clip(-0.4, 0.4) * 2.5
-        feats["gold_qqq_20"] = (gold_mom20 - mkt_mom20).clip(-0.3, 0.3) * 3
+        feats["gold_qqq_20"] = gold_qqq_raw.clip(-0.3, 0.3) * 3
     else:
+        gold_qqq_raw = pd.Series(0.0, index=prices.index)
         feats["gold_mom20"] = 0.0
         feats["gold_mom60"] = 0.0
         feats["gold_qqq_20"] = 0.0
@@ -336,6 +343,8 @@ def build_from_prices(prices: pd.DataFrame, volumes: pd.DataFrame,
     macro_small = pd.DataFrame({
         "vix": vix, "curve": curve, "iv_rv": iv_rv,
         "term_slope": term_slope, "vix_chg5": vix_chg5,
+        "tnx_chg20": tnx_chg20_raw, "oil_mom20": oil_mom20_raw,
+        "hyg_ief_20": hyg_ief_raw, "gold_qqq_20": gold_qqq_raw,
     })
     strat_w = compute_strategy_weights(prices, macro_small)
     strat_tr = strategy_trailing_returns(strat_w, log_rets.to_numpy(),
@@ -407,8 +416,11 @@ def build_dataset(refresh: bool = False, synthetic: bool = False):
         sw = np.load(wcache)
         ret_cols = [f"{a}_ret" for a in ASSETS]
         cached_rets = [c for c in df.columns if c.endswith("_ret")]
+        expected_strats = [f"strat_{s}" for s in STRATEGIES]
+        cached_strats = [c for c in df.columns if c.startswith("strat_")]
         cache_ok = (
             cached_rets == ret_cols
+            and cached_strats == expected_strats
             and sw.shape == (len(df), len(STRATEGIES), len(ASSETS))
             and "oil_mom20" in df.columns
             and "gold_mom20" in df.columns
