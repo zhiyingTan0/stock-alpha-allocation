@@ -1,10 +1,10 @@
-# Stock/ETF Adaptive Alpha Strategy Allocation — v3
+# Stock/ETF Adaptive Alpha Strategy Allocation
 
 The RL agent does not allocate assets directly. It allocates across 7
 rule-based base strategies, and the final asset weights are
 Σ (strategy weight × that strategy's target weights).
 
-# Model
+## Model
 SAC (Soft Actor-Critic) model is implemented here. The output is not simple buy/sell signal, but the weights of 6 different strategies.
 The actor is the policy, Given a state, it outputs a distribution over actions (a Gaussian: mean + spread), and an action is sampled from it.
 The critic is a value estimator, 2 q-network that predict the long-run reward of taking a given action in a given state. he actor improves by shifting toward actions the critic rates highly. The critic netwok improves by checking its predictionaginst actual rewards.

@@ -1,15 +1,4 @@
 """v3 config: stock/ETF Adaptive Alpha Strategy Allocation.
-
-Changes vs v2 (2026-12-08, from winnie's feedback):
-- Product is stocks/ETFs again (the November options version is dropped).
-- Universe: macro-level allocation between QQQ (growth/market index) and SGOV (0-3M T-bill cash leg), benchmarked against QQQ Buy & Hold.
-- Macro state includes Oil (USO / Brent fallback) and Gold (GLD / GC=F fallback), plus ^VXN (Nasdaq-100 IV) for QQQ IV-RV timing.
-- Shorter windows: strategy trailing returns 20d -> 10d, rolling Sortino
-  60d -> 30d, episode 180d -> 90d.
-- New vol_timing strategy plus IV-RV / term-structure / VIX-divergence
-  features (the timing ideas from the November discussion).
-- Trend strategy now ladders in (EMA glide toward its target weights) and
-  filters out fading momentum; defensive now also triggers on IV-RV < 0.
 """
 from pathlib import Path
 
@@ -40,8 +29,8 @@ MACRO_TICKERS = ["^VIX", "^TNX", "^FVX", "^IRX", "HYG", "IEF", "DX-Y.NYB",
 # Best-effort vol tickers (^VXN = Nasdaq-100 IV for QQQ; ^VIX3M / ^VVIX = vol curve/vol-of-vol)
 VOL_TICKERS = ["^VXN", "^VIX3M", "^VVIX"]
 
-WARMUP_START = "2019-06-01" # pre-2020 history so 120d rolling features are ready on 2020-01-02
-START_DATE = "2020-01-01"   # training data start
+WARMUP_START = "2015-06-01" # pre-2020 history so 120d rolling features are ready on 2020-01-02
+START_DATE = "2016-01-01"   # training data start
 TRAIN_END = "2024-12-31"    # training data end (2020-01-01 ~ 2024-12-31)
 TEST_START = "2025-01-01"   # out-of-sample test start (2025-01-01+)
 EPISODE_LEN = 90             # training episode length (days)
