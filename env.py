@@ -3,7 +3,7 @@
 - Action: Box(K,) -> softmax -> (alpha)each strategy has its own weight for each asset
 - Final asset weights: w = alpha * strat_w[t] (target weights of the K strategies on day t)
 - Turnover and transaction fees are computed on final asset weights (since ETFs are traded directly)
-- Reward: rolling Sortino - turnover penalty - drawdown penalty
+- Reward: daily Sortino-aligned step reward (today's return / 5d floored downside vol) - turnover penalty - drawdown penalty
 """
 from __future__ import annotations
 
@@ -16,6 +16,8 @@ from config import (
     CASH_IDX,
     DD_PENALTY_SCALE,
     DD_THRESHOLD,
+    DOWNSIDE_LOSS_WEIGHT,
+    DOWNSIDE_VOL_FLOOR,
     EPISODE_LEN,
     FEE,
     N_ASSETS,
@@ -85,11 +87,14 @@ class StrategyAllocEnv(gym.Env):
 
         self.ret_hist.append(net_r)
         arr = np.asarray(self.ret_hist)
-        downside = np.sqrt(np.mean(np.minimum(0.0, arr) ** 2)) + 1e-8
-        sortino = float(np.mean(arr) / downside)
+        # 5-day local downside volatility with a 0.5%/day floor (no 1e-8 spike on all-up streaks)
+        downside = max(float(np.sqrt(np.mean(np.minimum(0.0, arr) ** 2))), DOWNSIDE_VOL_FLOOR)
+        # Daily step-aligned Sortino signal: rewards TODAY's single-day action (not 30-day average),
+        # penalising negative daily returns asymmetrically to maximise Sortino over the episode.
+        step_sortino = float((net_r + DOWNSIDE_LOSS_WEIGHT * min(0.0, net_r)) / downside)
         turnover_pen = turnover * FEE * TURNOVER_PENALTY_SCALE
         dd_pen = max(0.0, self.dd - DD_THRESHOLD) * DD_PENALTY_SCALE
-        reward = float(np.clip(sortino - turnover_pen - dd_pen,
+        reward = float(np.clip(step_sortino - turnover_pen - dd_pen,
                                -REWARD_CLIP, REWARD_CLIP))
 
         self.w, self.t = w_new, self.t + 1

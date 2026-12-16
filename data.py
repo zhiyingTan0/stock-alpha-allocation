@@ -359,11 +359,15 @@ def build_from_prices(prices: pd.DataFrame, volumes: pd.DataFrame,
     return df, feature_cols, ret_cols, strat_w
 
 # ================= 4. Synthetic data (offline pipeline check only, not using actual data) =================
-def make_synthetic(n_days: int = 1965, seed: int = 7):
+def make_synthetic(n_days: int | None = None, seed: int = 7):
     """Synthetic data: regime-switching GBM + synthetic macro. Offline
-    pipeline check only (covers 2019 warmup + 2020-2025 train + 2026 test)."""
+    pipeline check only (dynamically spans WARMUP_START through late 2026)."""
     rng = np.random.default_rng(seed)
-    dates = pd.date_range(WARMUP_START, periods=n_days, freq="B")
+    if n_days is None:
+        dates = pd.bdate_range(WARMUP_START, "2026-12-16")
+        n_days = len(dates)
+    else:
+        dates = pd.date_range(WARMUP_START, periods=n_days, freq="B")
     regime = np.repeat(rng.integers(0, 3, n_days // 60 + 1), 60)[:n_days]
     vols = np.array([0.008, 0.025, 0.012])
     drifts = np.array([0.0008, -0.0012, 0.0002])

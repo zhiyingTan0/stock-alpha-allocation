@@ -36,12 +36,14 @@ TEST_START = "2025-01-01"   # out-of-sample test start (2025-01-01+)
 EPISODE_LEN = 90             # training episode length (days)
 
 # ---------------- Fees and penalties ----------------
-FEE = 0.0002                  # ETF bid-ask proxy, ~2bps (liquid ETFs are cheaper)
-TURNOVER_PENALTY_SCALE = 2.0  # turnover penalty multiplier in the reward
-DD_THRESHOLD = 0.10           # drawdown beyond 10% starts being penalised
-DD_PENALTY_SCALE = 10.0
-SORTINO_WINDOW = 30           # rolling Sortino window (days)
-TRAILING_WINDOW = 10          # trailing strategy-return window (days)
+FEE = 0.0002                   # ETF bid-ask proxy, ~2bps (liquid ETFs are cheaper)
+TURNOVER_PENALTY_SCALE = 100.0 # turnover penalty multiplier (scaled to daily vol-normalised reward)
+DD_THRESHOLD = 0.15            # drawdown beyond 10% starts being penalised
+DD_PENALTY_SCALE = 2.0
+SORTINO_WINDOW = 5             # 5-day (1-week) local downside-vol window for daily step Sortino
+DOWNSIDE_VOL_FLOOR = 0.005     # 0.5%/day downside-vol floor (prevents 1e-8 division spikes)
+DOWNSIDE_LOSS_WEIGHT = 0.5     # extra asymmetric weight on negative daily return (Sortino objective)
+TRAILING_WINDOW = 10           # trailing strategy-return window (days)
 REWARD_CLIP = 5.0
 
 # ---------------- vol_timing / defensive thresholds (vol points) ----------------

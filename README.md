@@ -113,3 +113,6 @@ compliance issue (no real money is traded).
 ## improvment
 1. once strategy tends to converge, should not Gaussian anymore, take 1 single action for certain?
 2. parameter tuning: ma should 20d, 50d, 60d etc. which one has the best performance
+3. The mean reversion should not only post the correction but post strong upstrend
+4. benchmark for evaluation should be that individual 7 strategies
+5. improve the strategies to beat the other strategies
